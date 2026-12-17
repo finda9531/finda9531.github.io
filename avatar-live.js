@@ -15,6 +15,10 @@
     const REDUCED_FRAME_MS = 41;  // モーション軽減時は約24fps
     const SLOW_FRAME_THRESHOLD_MS = 100; // 10fps未満を低FPSとみなす
     const SLOW_FRAME_LIMIT = 30;         // 連続/累積30回で静止画モードへ自動切替
+    // 元イラストの線画濃度（白地上でgray 80〜88程度）に馴染ませる色設定
+    const LINE_COLOR = 'rgba(56, 56, 60, 0.84)';
+    const LINE_SUB_COLOR = 'rgba(72, 72, 76, 0.58)';
+    const LINE_DARK_FILL = 'rgba(52, 52, 56, 0.9)';
     const META = {
         baseSize: 1024,
         headPivot: { x: 505, y: 715 },
@@ -663,7 +667,7 @@
             ctx.restore();
         }
 
-        // 首元のレッドストーンダスト・ループタイ（V字首紐・画像外で繋がる4本線リボン・通電粒子）を描画
+        // 首元のレッドストーンダスト・ループタイ（V字首紐・画面内に収まるリボン輪っか・通電粒子）を描画
         drawBoloTie(bodyBreathY) {
             const clasp = META.parts.bolo_clasp;
             const cx = clasp.px + this.tieSwing.value * 0.45;
@@ -676,8 +680,8 @@
             const neckY = 724 + this.headY.value * 0.35;
 
             ctx.save();
-            ctx.strokeStyle = '#1e1e1e';
-            ctx.lineWidth = 7.5;
+            ctx.strokeStyle = LINE_COLOR;
+            ctx.lineWidth = 4.4;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.beginPath();
@@ -687,62 +691,65 @@
             ctx.quadraticCurveTo(neckRX - 10, cy - 42, cx + 7, cy - 4);
             ctx.stroke();
 
-            // 2. 留め具から下へ伸びて画像の外で繋がる4本線のリボンループ（左右各2本）
-            const swL = this.tieSwing.value * 1.25;
-            const swR = this.tieSwing.value * 1.15;
+            // 2. 留め具から下へ広がる左右のリボン輪っか（画面内に綺麗に収まるサイズ・計4本線）
+            const swL = this.tieSwing.value * 1.1;
+            const swR = this.tieSwing.value * 1.0;
 
-            // 左リボン（外線＋内線）
+            // 左リボン輪っか
             ctx.fillStyle = '#ffffff';
-            ctx.strokeStyle = '#1e1e1e';
-            ctx.lineWidth = 7.5;
+            ctx.strokeStyle = LINE_COLOR;
+            ctx.lineWidth = 4.5;
             ctx.beginPath();
-            ctx.moveTo(cx - 10, cy + 8);
+            ctx.moveTo(cx - 8, cy + 6);
             ctx.bezierCurveTo(
-                cx - 88 + swL * 0.45, cy + 62,
-                cx - 130 + swL * 0.9, cy + 148,
-                cx - 144 + swL * 1.1, cy + 245
+                cx - 64 + swL * 0.4, cy + 28,
+                cx - 98 + swL * 0.8, cy + 72,
+                cx - 76 + swL, cy + 106
             );
-            ctx.quadraticCurveTo(cx - 92 + swL * 1.1, cy + 275, cx - 38 + swL * 1.05, cy + 245);
+            ctx.quadraticCurveTo(cx - 50 + swL * 0.95, cy + 122, cx - 26 + swL * 0.75, cy + 102);
             ctx.bezierCurveTo(
-                cx - 32 + swL * 0.85, cy + 162,
-                cx - 22 + swL * 0.4, cy + 84,
-                cx - 6, cy + 16
+                cx - 16 + swL * 0.4, cy + 74,
+                cx - 12 + swL * 0.2, cy + 40,
+                cx - 4, cy + 14
             );
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
 
             // 左リボン根元の折り目シワ線
-            ctx.lineWidth = 4.5;
+            ctx.strokeStyle = LINE_SUB_COLOR;
+            ctx.lineWidth = 2.6;
             ctx.beginPath();
-            ctx.moveTo(cx - 14, cy + 24);
-            ctx.quadraticCurveTo(cx - 34 + swL * 0.2, cy + 48, cx - 44 + swL * 0.35, cy + 72);
+            ctx.moveTo(cx - 12, cy + 18);
+            ctx.quadraticCurveTo(cx - 34 + swL * 0.25, cy + 40, cx - 44 + swL * 0.4, cy + 62);
             ctx.stroke();
 
-            // 右リボン（内線＋外線）
-            ctx.lineWidth = 7.5;
+            // 右リボン輪っか
+            ctx.strokeStyle = LINE_COLOR;
+            ctx.lineWidth = 4.5;
             ctx.beginPath();
-            ctx.moveTo(cx + 6, cy + 16);
+            ctx.moveTo(cx + 8, cy + 6);
             ctx.bezierCurveTo(
-                cx + 22 + swR * 0.4, cy + 84,
-                cx + 32 + swR * 0.85, cy + 162,
-                cx + 38 + swR * 1.05, cy + 245
+                cx + 64 + swR * 0.4, cy + 28,
+                cx + 98 + swR * 0.8, cy + 72,
+                cx + 76 + swR, cy + 106
             );
-            ctx.quadraticCurveTo(cx + 92 + swR * 1.1, cy + 275, cx + 144 + swR * 1.1, cy + 245);
+            ctx.quadraticCurveTo(cx + 50 + swR * 0.95, cy + 122, cx + 26 + swR * 0.75, cy + 102);
             ctx.bezierCurveTo(
-                cx + 130 + swR * 0.9, cy + 148,
-                cx + 88 + swR * 0.45, cy + 62,
-                cx + 10, cy + 8
+                cx + 16 + swR * 0.4, cy + 74,
+                cx + 12 + swR * 0.2, cy + 40,
+                cx + 4, cy + 14
             );
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
 
             // 右リボン根元の折り目シワ線
-            ctx.lineWidth = 4.5;
+            ctx.strokeStyle = LINE_SUB_COLOR;
+            ctx.lineWidth = 2.6;
             ctx.beginPath();
-            ctx.moveTo(cx + 14, cy + 24);
-            ctx.quadraticCurveTo(cx + 34 + swR * 0.2, cy + 48, cx + 44 + swR * 0.35, cy + 72);
+            ctx.moveTo(cx + 12, cy + 18);
+            ctx.quadraticCurveTo(cx + 34 + swR * 0.25, cy + 40, cx + 44 + swR * 0.4, cy + 62);
             ctx.stroke();
 
             // 3. 通電グロー（クリック・怒り・発砲時）
@@ -820,13 +827,13 @@
                 ctx.restore();
             }
 
-            // 拳銃と握る手（すべて白抜き＋黒線画のみで元イラストに馴染ませる）
+            // 拳銃と握る手（元イラストと同じ線画濃度で白抜き＋線画のみで描く）
             ctx.lineJoin = 'round';
             ctx.lineCap = 'round';
-            ctx.strokeStyle = '#1e1e1e';
+            ctx.strokeStyle = LINE_COLOR;
 
             // 1. 奥側レイヤー：右下へ伸びる袖口と手首
-            ctx.lineWidth = 10;
+            ctx.lineWidth = 6.5;
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
             ctx.moveTo(80, 32);
@@ -838,7 +845,8 @@
             ctx.stroke();
 
             // 袖の折り返し・シワ線
-            ctx.lineWidth = 6;
+            ctx.strokeStyle = LINE_SUB_COLOR;
+            ctx.lineWidth = 3.8;
             ctx.beginPath();
             ctx.moveTo(76, 56);
             ctx.quadraticCurveTo(106, 86, 78, 118);
@@ -846,8 +854,9 @@
             ctx.quadraticCurveTo(142, 128, 122, 160);
             ctx.stroke();
 
-            // 2. 拳銃本体（白抜き＋黒線画）
-            ctx.lineWidth = 11;
+            // 2. 拳銃本体（白抜き＋線画）
+            ctx.strokeStyle = LINE_COLOR;
+            ctx.lineWidth = 6.5;
 
             // グリップ
             ctx.fillStyle = '#ffffff';
@@ -865,14 +874,16 @@
             ctx.moveTo(-42, -14);
             ctx.quadraticCurveTo(-48, 36, 4, 34);
             ctx.stroke();
-            ctx.lineWidth = 7;
+            ctx.strokeStyle = LINE_SUB_COLOR;
+            ctx.lineWidth = 3.8;
             ctx.beginPath();
             ctx.moveTo(-14, -10);
             ctx.quadraticCurveTo(-20, 14, -8, 22);
             ctx.stroke();
 
             // スライド（こちら側・左斜め上へ突き出すパース）
-            ctx.lineWidth = 11;
+            ctx.strokeStyle = LINE_COLOR;
+            ctx.lineWidth = 6.5;
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
             ctx.moveTo(-98, -78);
@@ -891,13 +902,14 @@
             ctx.stroke();
 
             // 銃口穴
-            ctx.fillStyle = '#1a1a1e';
+            ctx.fillStyle = LINE_DARK_FILL;
             ctx.beginPath();
             ctx.ellipse(-97, -50, 9, 15, 0, 0, Math.PI * 2);
             ctx.fill();
 
             // フロントサイトとスライド装飾線
-            ctx.lineWidth = 7;
+            ctx.strokeStyle = LINE_SUB_COLOR;
+            ctx.lineWidth = 3.8;
             ctx.beginPath();
             ctx.moveTo(-82, -78);
             ctx.lineTo(-82, -92);
@@ -906,7 +918,8 @@
             ctx.stroke();
 
             // 3. 手前側レイヤー：グリップを握る右手（線画のみ）
-            ctx.lineWidth = 8.5;
+            ctx.strokeStyle = LINE_COLOR;
+            ctx.lineWidth = 5.2;
             ctx.fillStyle = '#ffffff';
 
             // 手の甲・手の側面（右側〜手首へつながる）
