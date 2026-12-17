@@ -106,6 +106,12 @@
             this.petScore = 0;
             this.lastLocalPointer = null;
 
+            // クリック連打による怒り状態管理
+            this.clickTimes = [];
+            this.angerTimer = 0;
+            this.angerIntensity = 0;
+            this.angerLevel = new Spring(0, 150, 18);
+
             this.isInView = true;
             this.isPageVisible = !document.hidden;
             this._lastTime = performance.now();
@@ -278,10 +284,27 @@
 
             this.stageEl.addEventListener('click', () => {
                 this.wakeUp();
-                this.bounceScale.impulse(-1.6);
+                const now = performance.now();
+                this.clickTimes.push(now);
+                while (this.clickTimes.length > 0 && now - this.clickTimes[0] > 3000) {
+                    this.clickTimes.shift();
+                }
+
+                // 3秒以内に5回以上クリック、または怒り中の追加クリックでぷんすか状態へ
+                if (this.clickTimes.length >= 5 || this.angerTimer > 0) {
+                    this.angerTimer = Math.min(5.5, Math.max(this.angerTimer + 1.2, 4.0));
+                    this.angerIntensity = Math.min(1.5, 1.0 + Math.max(0, this.clickTimes.length - 5) * 0.12);
+                    this.bounceScale.impulse(-2.2);
+                    this.headAngle.impulse((Math.random() < 0.5 ? -1 : 1) * 95);
+                    this.earL.impulse(-130);
+                    this.earR.impulse(130);
+                } else {
+                    this.bounceScale.impulse(-1.6);
+                    this.earL.impulse(-85);
+                    this.earR.impulse(85);
+                }
+
                 this.headY.impulse(85);
-                this.earL.impulse(-85);
-                this.earR.impulse(85);
                 if (this._blinkPhase === 0) this._blinkPhase = 0.001;
             });
         }
@@ -335,11 +358,41 @@
             this.petScore = Math.max(0, this.petScore - dt * 0.9);
             const isPetting = this.petScore > 0.35;
 
+            // クリック履歴を3秒ウィンドウに保ち、怒りタイマーを進行（なでなで中は早く落ち着く）
+            while (this.clickTimes.length > 0 && now - this.clickTimes[0] > 3000) {
+                this.clickTimes.shift();
+            }
+            if (this.angerTimer > 0) {
+                const decay = isPetting ? 2.8 : 1.0;
+                this.angerTimer = Math.max(0, this.angerTimer - dt * decay);
+                this.lastInteractionAt = now;
+                if (this.angerTimer === 0) {
+                    this.angerIntensity = 0;
+                }
+            }
+
+            let targetAnger = 0.0;
+            if (this.angerTimer > 0) {
+                targetAnger = 1.0;
+            } else if (this.clickTimes.length >= 4) {
+                targetAnger = 0.5;
+            } else if (this.clickTimes.length === 3) {
+                targetAnger = 0.25;
+            }
+            this.angerLevel.target = targetAnger;
+            this.angerLevel.step(dt);
+            const anger = Math.max(0, Math.min(1.2, this.angerLevel.value));
+
             let gx = this.pointerTargetX;
             let gy = this.pointerTargetY;
             let ang = gx * 4.0 * ms;
             let hx = gx * 7.0 * ms;
             let hy = gy * 4.2 * ms;
+
+            if (this.angerTimer > 0) {
+                hx += Math.sin(this.time * 52) * 3.8 * anger * this.angerIntensity * ms;
+                ang += Math.sin(this.time * 44) * 1.6 * anger * this.angerIntensity * ms;
+            }
 
             if (this.isSleeping) {
                 gx *= 0.15;
@@ -362,8 +415,9 @@
                 }
             }
             const earFollow = -this.headAngle.velocity * 0.15;
-            this.earL.target = earFollow;
-            this.earR.target = earFollow;
+            // 怒り時は猫耳を外側へ寝かせる（イカ耳）
+            this.earL.target = earFollow - anger * 20;
+            this.earR.target = earFollow + anger * 20;
 
             this.nextBlinkIn -= dt;
             if (this.nextBlinkIn <= 0) {
@@ -388,7 +442,9 @@
                 this.blinkState = 0;
             }
 
-            this.eyeOpenness.target = (this.isSleeping || isPetting) ? 0.0 : Math.max(0, 1.0 - this.blinkState);
+            this.eyeOpenness.target = (this.isSleeping || isPetting)
+                ? 0.0
+                : Math.max(0, (1.0 - anger * 0.22) - this.blinkState);
 
             this.gazeX.step(dt);
             this.gazeY.step(dt);
@@ -447,6 +503,34 @@
             this.drawPart('eyelid_upper' + suffix, px, py + lidDrop, 0, 0.22 + 0.78 * open);
         }
 
+        // 右こめかみ付近に手描き風の怒りマークを描画
+        drawAngerMark(anger) {
+            if (anger <= 0.25) return;
+            const ctx = this.ctx;
+            const alpha = Math.min(1, (anger - 0.25) / 0.55);
+            const pulse = 1 + Math.sin(this.time * 14) * 0.1 * (this.reducedMotion ? 0.2 : 1);
+
+            ctx.save();
+            ctx.translate(715, 315);
+            ctx.scale(pulse, pulse);
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = '#c8232c';
+            ctx.lineWidth = 7.5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            const signs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+            for (let i = 0; i < signs.length; i++) {
+                const sx = signs[i][0];
+                const sy = signs[i][1];
+                ctx.beginPath();
+                ctx.moveTo(sx * 24, sy * 6);
+                ctx.quadraticCurveTo(sx * 8, sy * 8, sx * 6, sy * 24);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
         render() {
             if (!this.ready) return;
             const ctx = this.ctx;
@@ -480,8 +564,19 @@
 
             const px = this.gazeX.value * 4.2;
             const py = this.gazeY.value * 2.8;
+            const anger = Math.max(0, Math.min(1.2, this.angerLevel.value));
 
             this.drawPart('hood_face', px * 1.2, py * 0.85);
+            if (anger > 0.08) {
+                // 怒りによる頬の上気
+                ctx.save();
+                ctx.fillStyle = `rgba(220, 50, 50, ${(0.22 * Math.min(1, anger)).toFixed(3)})`;
+                ctx.beginPath();
+                ctx.ellipse(419 + px * 0.85, 570 + py * 0.85, 32, 18, 0, 0, Math.PI * 2);
+                ctx.ellipse(587 + px * 0.85, 570 + py * 0.85, 32, 18, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
             this.drawPart('cheek_l', px * 0.85, py * 0.85);
             this.drawPart('cheek_r', px * 0.85, py * 0.85);
 
@@ -489,10 +584,17 @@
             this.drawEyeUnit('right', open, px, py);
 
             const browDrop = closed * 3.0;
-            this.drawPart('brow_l', px * 0.95, py * 0.9 + browDrop);
-            this.drawPart('brow_r', px * 0.95, py * 0.9 + browDrop);
+            this.drawPart('brow_l', px * 0.95, py * 0.9 + browDrop + anger * 10, anger * 22);
+            this.drawPart('brow_r', px * 0.95, py * 0.9 + browDrop + anger * 10, -anger * 22);
             this.drawPart('nose', px * 1.05, py * 0.95);
-            this.drawPart('mouth_normal', px * 1.0, py * 0.95);
+
+            // 怒り時は口元を「へ」の字に反転させて震わせる
+            const mouthScaleY = anger < 0.45
+                ? (1 - anger * 1.45)
+                : (-0.35 - (anger - 0.45) * 1.15 - (this.angerTimer > 0 ? Math.abs(Math.sin(this.time * 22)) * 0.2 * Math.min(1, this.angerIntensity) : 0));
+            this.drawPart('mouth_normal', px * 1.0, py * 0.95 - anger * 3.5, 0, mouthScaleY);
+
+            this.drawAngerMark(anger);
 
             ctx.restore();
             ctx.restore();
