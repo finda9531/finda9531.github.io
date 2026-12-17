@@ -106,11 +106,17 @@
             this.petScore = 0;
             this.lastLocalPointer = null;
 
-            // クリック連打による怒り状態管理
-            this.clickTimes = [];
+            // クリック連打による怒り・12回発砲状態管理
+            this.clickStreak = 0;
+            this.lastClickAt = 0;
             this.angerTimer = 0;
             this.angerIntensity = 0;
             this.angerLevel = new Spring(0, 150, 18);
+
+            this.gunshotActive = false;
+            this.gunshotElapsed = 0;
+            this.gunshotFired = false;
+            this.gunshotDuration = 4.6;
 
             this.isInView = true;
             this.isPageVisible = !document.hidden;
@@ -212,6 +218,18 @@
             }
         }
 
+        triggerGunshot(now) {
+            this.gunshotActive = true;
+            this.gunshotElapsed = 0;
+            this.gunshotFired = false;
+            this.angerTimer = Math.max(this.angerTimer, this.gunshotDuration);
+            this.angerIntensity = 1.5;
+            this.lastInteractionAt = now;
+            this.bounceScale.impulse(-1.4);
+            this.earL.impulse(-100);
+            this.earR.impulse(100);
+        }
+
         bindEvents() {
             window.addEventListener('resize', () => {
                 this._rectDirty = true;
@@ -283,17 +301,20 @@
             });
 
             this.stageEl.addEventListener('click', () => {
+                if (this.gunshotActive) return;
+
                 this.wakeUp();
                 const now = performance.now();
-                this.clickTimes.push(now);
-                while (this.clickTimes.length > 0 && now - this.clickTimes[0] > 3000) {
-                    this.clickTimes.shift();
-                }
+                this.clickStreak = (now - this.lastClickAt <= 2000) ? (this.clickStreak + 1) : 1;
+                this.lastClickAt = now;
 
-                // 3秒以内に5回以上クリック、または怒り中の追加クリックでぷんすか状態へ
-                if (this.clickTimes.length >= 5 || this.angerTimer > 0) {
+                // 12回目の連続クリックで銃を取り出して発砲＆画面割れ
+                if (this.clickStreak >= 12) {
+                    this.triggerGunshot(now);
+                } else if (this.clickStreak >= 5 || this.angerTimer > 0) {
+                    // 5〜11回目または怒り中の追加クリックでぷんすか状態へ
                     this.angerTimer = Math.min(5.5, Math.max(this.angerTimer + 1.2, 4.0));
-                    this.angerIntensity = Math.min(1.5, 1.0 + Math.max(0, this.clickTimes.length - 5) * 0.12);
+                    this.angerIntensity = Math.min(1.5, 1.0 + Math.max(0, this.clickStreak - 5) * 0.12);
                     this.bounceScale.impulse(-2.2);
                     this.headAngle.impulse((Math.random() < 0.5 ? -1 : 1) * 95);
                     this.earL.impulse(-130);
@@ -358,11 +379,33 @@
             this.petScore = Math.max(0, this.petScore - dt * 0.9);
             const isPetting = this.petScore > 0.35;
 
-            // クリック履歴を3秒ウィンドウに保ち、怒りタイマーを進行（なでなで中は早く落ち着く）
-            while (this.clickTimes.length > 0 && now - this.clickTimes[0] > 3000) {
-                this.clickTimes.shift();
+            // 2秒間クリックが途切れたら連続クリック数をリセット
+            if (!this.gunshotActive && this.clickStreak > 0 && now - this.lastClickAt > 2000) {
+                this.clickStreak = 0;
             }
-            if (this.angerTimer > 0) {
+
+            // 12回クリック発砲シーケンス進行
+            if (this.gunshotActive) {
+                this.lastInteractionAt = now;
+                this.gunshotElapsed += dt;
+                if (!this.gunshotFired && this.gunshotElapsed >= 0.18) {
+                    this.gunshotFired = true;
+                    this.bounceScale.impulse(-3.0);
+                    this.headY.impulse(-120);
+                    this.headAngle.impulse(-110);
+                    this.earL.impulse(-160);
+                    this.earR.impulse(160);
+                    spawnScreenCrack(this.reducedMotion, this.stageEl);
+                }
+                if (this.gunshotElapsed >= this.gunshotDuration) {
+                    this.gunshotActive = false;
+                    this.gunshotElapsed = 0;
+                    this.gunshotFired = false;
+                    this.clickStreak = 0;
+                    this.angerTimer = 0;
+                    this.angerIntensity = 0;
+                }
+            } else if (this.angerTimer > 0) {
                 const decay = isPetting ? 2.8 : 1.0;
                 this.angerTimer = Math.max(0, this.angerTimer - dt * decay);
                 this.lastInteractionAt = now;
@@ -372,11 +415,11 @@
             }
 
             let targetAnger = 0.0;
-            if (this.angerTimer > 0) {
+            if (this.gunshotActive || this.angerTimer > 0) {
                 targetAnger = 1.0;
-            } else if (this.clickTimes.length >= 4) {
+            } else if (this.clickStreak >= 4) {
                 targetAnger = 0.5;
-            } else if (this.clickTimes.length === 3) {
+            } else if (this.clickStreak === 3) {
                 targetAnger = 0.25;
             }
             this.angerLevel.target = targetAnger;
@@ -531,6 +574,151 @@
             ctx.restore();
         }
 
+        // 12回連打時に構える手描き風モノクロ拳銃・マズルフラッシュ・硝煙を描画
+        drawGun() {
+            const t = this.gunshotElapsed;
+            const raise = Math.min(1, t / 0.16);
+            const lower = Math.max(0, Math.min(1, (this.gunshotDuration - t) / 0.6));
+            const vis = Math.min(raise, lower);
+            if (vis <= 0) return;
+
+            const recoil = t >= 0.18 ? Math.exp(-(t - 0.18) * 14) : 0;
+            const ctx = this.ctx;
+
+            const slideUpOffset = (1 - vis) * 260;
+            const gunX = 640 + recoil * 18;
+            const gunY = 740 + slideUpOffset - recoil * 28;
+            const gunAngle = (-8 - recoil * 24) * DEG2RAD;
+
+            ctx.save();
+            ctx.translate(gunX, gunY);
+            ctx.rotate(gunAngle);
+
+            // 硝煙（発砲後0.24s〜3.6s）
+            if (t >= 0.24 && t <= 3.6) {
+                const smokeProgress = (t - 0.24) / 3.36;
+                const smokeAlpha = Math.max(0, (1 - smokeProgress) * 0.55);
+                ctx.save();
+                ctx.strokeStyle = `rgba(110, 115, 125, ${smokeAlpha.toFixed(3)})`;
+                ctx.lineCap = 'round';
+                for (let s = 0; s < 2; s++) {
+                    const drift = smokeProgress * (140 + s * 45);
+                    const sway = Math.sin(this.time * 4.5 + s * 2.1) * 18;
+                    ctx.lineWidth = 10 + smokeProgress * 16;
+                    ctx.beginPath();
+                    ctx.moveTo(-78, -58);
+                    ctx.bezierCurveTo(
+                        -84 + sway * 0.5, -58 - drift * 0.35,
+                        -70 - sway, -58 - drift * 0.7,
+                        -80 + sway * 0.8, -58 - drift
+                    );
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // 拳銃本体（白塗り＋黒線画で元イラストに馴染ませる）
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#1e1e1e';
+            ctx.lineWidth = 11;
+
+            // グリップ
+            ctx.fillStyle = '#e8e8ec';
+            ctx.beginPath();
+            ctx.moveTo(-8, -14);
+            ctx.lineTo(54, -14);
+            ctx.lineTo(84, 120);
+            ctx.lineTo(18, 128);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // トリガーガードと引き金
+            ctx.beginPath();
+            ctx.moveTo(-42, -14);
+            ctx.quadraticCurveTo(-48, 36, 4, 34);
+            ctx.stroke();
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(-14, -10);
+            ctx.quadraticCurveTo(-20, 14, -8, 22);
+            ctx.stroke();
+
+            // スライド（こちら側・左斜め上へ突き出すパース）
+            ctx.lineWidth = 11;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(-98, -78);
+            ctx.lineTo(66, -72);
+            ctx.lineTo(74, -12);
+            ctx.lineTo(-94, -16);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 銃口側の前面（パース強調）
+            ctx.fillStyle = '#dcdce2';
+            ctx.beginPath();
+            ctx.ellipse(-96, -47, 16, 31, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 銃口穴
+            ctx.fillStyle = '#1a1a1e';
+            ctx.beginPath();
+            ctx.ellipse(-97, -50, 9, 15, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // フロントサイトとスライド装飾線
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(-82, -78);
+            ctx.lineTo(-82, -92);
+            ctx.moveTo(4, -56);
+            ctx.lineTo(52, -55);
+            ctx.stroke();
+
+            // マズルフラッシュ（0.18s〜0.34s）
+            if (t >= 0.18 && t <= 0.34) {
+                const f = 1 - (t - 0.18) / 0.16;
+                ctx.save();
+                ctx.translate(-110, -52);
+                ctx.scale(0.85 + f * 0.45, 0.85 + f * 0.45);
+                ctx.globalAlpha = Math.min(1, f * 1.4);
+
+                const spikes = 10;
+                ctx.fillStyle = '#ff6b2b';
+                ctx.beginPath();
+                for (let i = 0; i < spikes * 2; i++) {
+                    const ang = (i * Math.PI) / spikes;
+                    const rad = (i % 2 === 0) ? 74 : 26;
+                    const sx = Math.cos(ang) * rad;
+                    const sy = Math.sin(ang) * rad;
+                    if (i === 0) ctx.moveTo(sx, sy);
+                    else ctx.lineTo(sx, sy);
+                }
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#fff3b0';
+                ctx.beginPath();
+                for (let i = 0; i < spikes * 2; i++) {
+                    const ang = (i * Math.PI) / spikes + 0.15;
+                    const rad = (i % 2 === 0) ? 48 : 16;
+                    const sx = Math.cos(ang) * rad;
+                    const sy = Math.sin(ang) * rad;
+                    if (i === 0) ctx.moveTo(sx, sy);
+                    else ctx.lineTo(sx, sy);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
         render() {
             if (!this.ready) return;
             const ctx = this.ctx;
@@ -567,16 +755,6 @@
             const anger = Math.max(0, Math.min(1.2, this.angerLevel.value));
 
             this.drawPart('hood_face', px * 1.2, py * 0.85);
-            if (anger > 0.08) {
-                // 怒りによる頬の上気
-                ctx.save();
-                ctx.fillStyle = `rgba(220, 50, 50, ${(0.22 * Math.min(1, anger)).toFixed(3)})`;
-                ctx.beginPath();
-                ctx.ellipse(419 + px * 0.85, 570 + py * 0.85, 32, 18, 0, 0, Math.PI * 2);
-                ctx.ellipse(587 + px * 0.85, 570 + py * 0.85, 32, 18, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
             this.drawPart('cheek_l', px * 0.85, py * 0.85);
             this.drawPart('cheek_r', px * 0.85, py * 0.85);
 
@@ -597,8 +775,312 @@
             this.drawAngerMark(anger);
 
             ctx.restore();
+            if (this.gunshotActive) {
+                this.drawGun();
+            }
             ctx.restore();
         }
+    }
+
+    // フルスクリーン画面割れオーバーレイ生成（弾痕・ガラス亀裂・破片・白フラッシュ・画面シェイク）
+    function spawnScreenCrack(reducedMotion, stageEl) {
+        const prev = document.getElementById('screen-crack-overlay');
+        if (prev) {
+            if (typeof prev._cleanup === 'function') prev._cleanup();
+            prev.remove();
+        }
+
+        const W = Math.max(window.innerWidth, 1);
+        const H = Math.max(window.innerHeight, 1);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const overlay = document.createElement('canvas');
+        overlay.id = 'screen-crack-overlay';
+        overlay.width = Math.round(W * dpr);
+        overlay.height = Math.round(H * dpr);
+        overlay.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(overlay);
+
+        const ctx = overlay.getContext('2d');
+        if (!ctx) {
+            overlay.remove();
+            return;
+        }
+
+        // 衝撃中心はアバター付近（画面外なら中央やや上）
+        let cx = W * 0.5;
+        let cy = H * 0.42;
+        if (stageEl) {
+            const r = stageEl.getBoundingClientRect();
+            if (r.width > 0 && r.bottom > 0 && r.top < H) {
+                cx = r.left + r.width * 0.5;
+                cy = r.top + r.height * 0.5;
+            }
+        }
+
+        const maxR = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.06;
+        const rayCount = 16;
+        const ringFractions = [0.06, 0.13, 0.23, 0.37, 0.56];
+        const rays = [];
+        const branches = [];
+
+        for (let i = 0; i < rayCount; i++) {
+            const baseAngle = (i / rayCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+            const pts = [{ x: cx, y: cy }];
+            let curAngle = baseAngle;
+            const steps = 9;
+            for (let s = 1; s <= steps; s++) {
+                const dist = (s / steps) * maxR;
+                curAngle += (Math.random() - 0.5) * 0.18;
+                const px = cx + Math.cos(curAngle) * dist;
+                const py = cy + Math.sin(curAngle) * dist;
+                pts.push({ x: px, y: py });
+
+                if (s >= 2 && s <= 6 && Math.random() < 0.35) {
+                    const bAngle = curAngle + (Math.random() < 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.4);
+                    const bLen = maxR * (0.12 + Math.random() * 0.22);
+                    const midX = px + Math.cos(bAngle) * bLen * 0.55;
+                    const midY = py + Math.sin(bAngle) * bLen * 0.55;
+                    const endX = midX + Math.cos(bAngle + (Math.random() - 0.5) * 0.25) * bLen * 0.5;
+                    const endY = midY + Math.sin(bAngle + (Math.random() - 0.5) * 0.25) * bLen * 0.5;
+                    branches.push([
+                        { x: px, y: py },
+                        { x: midX, y: midY },
+                        { x: endX, y: endY }
+                    ]);
+                }
+            }
+            rays.push(pts);
+        }
+
+        // 放射亀裂上の指定距離に相当する座標を取得
+        const pointOnRay = (rayPts, targetDist) => {
+            let accum = 0;
+            for (let j = 1; j < rayPts.length; j++) {
+                const p0 = rayPts[j - 1];
+                const p1 = rayPts[j];
+                const seg = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+                if (accum + seg >= targetDist) {
+                    const ratio = (targetDist - accum) / Math.max(seg, 1);
+                    return {
+                        x: p0.x + (p1.x - p0.x) * ratio,
+                        y: p0.y + (p1.y - p0.y) * ratio
+                    };
+                }
+                accum += seg;
+            }
+            return rayPts[rayPts.length - 1];
+        };
+
+        const rings = [];
+        for (let r = 0; r < ringFractions.length; r++) {
+            const dist = maxR * ringFractions[r];
+            const ringPts = [];
+            for (let i = 0; i < rayCount; i++) {
+                const jitter = 0.86 + Math.random() * 0.28;
+                ringPts.push(pointOnRay(rays[i], dist * jitter));
+            }
+            rings.push(ringPts);
+        }
+
+        // ガラス面の反射ポリゴン
+        const facets = [];
+        for (let f = 0; f < 7; f++) {
+            const i0 = Math.floor(Math.random() * rayCount);
+            const i1 = (i0 + 1) % rayCount;
+            const rIdx = Math.floor(Math.random() * (rings.length - 1));
+            facets.push([
+                rings[rIdx][i0],
+                rings[rIdx][i1],
+                rings[rIdx + 1][i1],
+                rings[rIdx + 1][i0]
+            ]);
+        }
+
+        // 中心の弾痕頂点
+        const holePts = [];
+        const holeSides = 12;
+        for (let i = 0; i < holeSides; i++) {
+            const a = (i / holeSides) * Math.PI * 2;
+            const rad = 11 + Math.random() * 8;
+            holePts.push({ x: cx + Math.cos(a) * rad, y: cy + Math.sin(a) * rad });
+        }
+
+        // 飛び散るガラス破片パーティクル
+        const shards = [];
+        if (!reducedMotion) {
+            for (let i = 0; i < 16; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const speed = 260 + Math.random() * 680;
+                shards.push({
+                    x: cx + Math.cos(a) * 14,
+                    y: cy + Math.sin(a) * 14,
+                    vx: Math.cos(a) * speed,
+                    vy: Math.sin(a) * speed - 140,
+                    size: 6 + Math.random() * 14,
+                    rot: Math.random() * Math.PI * 2,
+                    vrot: (Math.random() - 0.5) * 14
+                });
+            }
+        }
+
+        const drawStaticCrack = () => {
+            ctx.save();
+            ctx.scale(dpr, dpr);
+
+            // ガラス破断面のハイライト
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
+            for (let i = 0; i < facets.length; i++) {
+                const poly = facets[i];
+                ctx.beginPath();
+                ctx.moveTo(poly[0].x, poly[0].y);
+                for (let k = 1; k < poly.length; k++) ctx.lineTo(poly[k].x, poly[k].y);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // 亀裂の立体描画（暗い影線＋1.5pxずらした白い光沢線）
+            const strokeCrackLines = (offsetX, offsetY, color, width) => {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+
+                for (let i = 0; i < rays.length; i++) {
+                    const pts = rays[i];
+                    ctx.moveTo(pts[0].x + offsetX, pts[0].y + offsetY);
+                    for (let j = 1; j < pts.length; j++) {
+                        ctx.lineTo(pts[j].x + offsetX, pts[j].y + offsetY);
+                    }
+                }
+                for (let i = 0; i < branches.length; i++) {
+                    const pts = branches[i];
+                    ctx.moveTo(pts[0].x + offsetX, pts[0].y + offsetY);
+                    for (let j = 1; j < pts.length; j++) {
+                        ctx.lineTo(pts[j].x + offsetX, pts[j].y + offsetY);
+                    }
+                }
+                for (let r = 0; r < rings.length; r++) {
+                    const ringPts = rings[r];
+                    ctx.moveTo(ringPts[0].x + offsetX, ringPts[0].y + offsetY);
+                    for (let i = 1; i < ringPts.length; i++) {
+                        ctx.lineTo(ringPts[i].x + offsetX, ringPts[i].y + offsetY);
+                    }
+                    ctx.closePath();
+                }
+                ctx.stroke();
+            };
+
+            strokeCrackLines(0, 0, 'rgba(15, 20, 35, 0.58)', 2.1);
+            strokeCrackLines(1.5, 1.5, 'rgba(255, 255, 255, 0.88)', 1.3);
+
+            // 中心の弾痕
+            ctx.fillStyle = 'rgba(16, 20, 30, 0.88)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(holePts[0].x, holePts[0].y);
+            for (let i = 1; i < holePts.length; i++) ctx.lineTo(holePts[i].x, holePts[i].y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        };
+
+        // 画面シェイク
+        const shakeTarget = document.querySelector('.snap-container') || document.body;
+        let shakeTimer = null;
+        if (!reducedMotion && shakeTarget) {
+            shakeTarget.classList.remove('screen-shake');
+            void shakeTarget.offsetWidth;
+            shakeTarget.classList.add('screen-shake');
+            shakeTimer = window.setTimeout(() => {
+                shakeTarget.classList.remove('screen-shake');
+            }, 350);
+        }
+
+        let rafId = null;
+        const startAt = performance.now();
+        let lastAt = startAt;
+
+        const renderFrame = (now) => {
+            const elapsed = (now - startAt) / 1000;
+            const dt = Math.min((now - lastAt) / 1000, 0.05);
+            lastAt = now;
+
+            ctx.clearRect(0, 0, overlay.width, overlay.height);
+            drawStaticCrack();
+
+            if (!reducedMotion && elapsed < 0.95) {
+                ctx.save();
+                ctx.scale(dpr, dpr);
+
+                // 白フラッシュ（0〜0.12s）
+                if (elapsed < 0.12) {
+                    const flashAlpha = 0.65 * (1 - elapsed / 0.12);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha.toFixed(3)})`;
+                    ctx.fillRect(0, 0, W, H);
+                }
+
+                // ガラス破片パーティクル
+                const shardAlpha = Math.max(0, 1 - elapsed / 0.95);
+                ctx.fillStyle = `rgba(255, 255, 255, ${(0.82 * shardAlpha).toFixed(3)})`;
+                ctx.strokeStyle = `rgba(25, 35, 55, ${(0.5 * shardAlpha).toFixed(3)})`;
+                ctx.lineWidth = 1;
+                for (let i = 0; i < shards.length; i++) {
+                    const sh = shards[i];
+                    sh.vy += 1200 * dt;
+                    sh.x += sh.vx * dt;
+                    sh.y += sh.vy * dt;
+                    sh.rot += sh.vrot * dt;
+
+                    ctx.save();
+                    ctx.translate(sh.x, sh.y);
+                    ctx.rotate(sh.rot);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -sh.size);
+                    ctx.lineTo(sh.size * 0.75, sh.size * 0.6);
+                    ctx.lineTo(-sh.size * 0.65, sh.size * 0.4);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                ctx.restore();
+                rafId = requestAnimationFrame(renderFrame);
+            } else {
+                rafId = null;
+            }
+        };
+
+        if (reducedMotion) {
+            drawStaticCrack();
+        } else {
+            rafId = requestAnimationFrame(renderFrame);
+        }
+
+        const fadeTimer = window.setTimeout(() => {
+            overlay.classList.add('is-fading');
+        }, 4200);
+
+        const removeTimer = window.setTimeout(() => {
+            if (typeof overlay._cleanup === 'function') overlay._cleanup();
+            overlay.remove();
+        }, 5000);
+
+        overlay._cleanup = () => {
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            if (shakeTimer) window.clearTimeout(shakeTimer);
+            window.clearTimeout(fadeTimer);
+            window.clearTimeout(removeTimer);
+            if (shakeTarget) shakeTarget.classList.remove('screen-shake');
+        };
     }
 
     window.initLiveAvatar = function (options) {

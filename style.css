@@ -494,6 +494,9 @@ h2 { font-size: 1.2rem; margin-bottom: 1.2rem; padding-bottom: 0.6rem; border-bo
     .yt-play-btn {
         transition: none;
     }
+    .screen-shake {
+        animation: none;
+    }
 }
 
 /* 劣悪環境（低速回線・データ節約・低スペック端末・FPS低下時）向け自動軽量モード */
@@ -516,4 +519,36 @@ h2 { font-size: 1.2rem; margin-bottom: 1.2rem; padding-bottom: 0.6rem; border-bo
 .low-power-mode .yt-facade img,
 .low-power-mode .yt-play-btn {
     transition: none;
+}
+.low-power-mode .screen-shake {
+    animation: none;
+}
+
+/* 12回クリック発砲時の画面割れオーバーレイ & 画面シェイク */
+#screen-crack-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 9999;
+    pointer-events: none;
+    transition: opacity 0.7s ease;
+}
+
+#screen-crack-overlay.is-fading {
+    opacity: 0;
+}
+
+.screen-shake {
+    animation: screenShake 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes screenShake {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    15% { transform: translate3d(-10px, -6px, 0); }
+    30% { transform: translate3d(9px, 7px, 0); }
+    45% { transform: translate3d(-8px, 5px, 0); }
+    60% { transform: translate3d(7px, -6px, 0); }
+    75% { transform: translate3d(-4px, 3px, 0); }
+    90% { transform: translate3d(3px, -2px, 0); }
 }
