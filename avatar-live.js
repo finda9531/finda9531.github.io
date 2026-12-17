@@ -47,7 +47,8 @@
             eyelid_lower_l: { sx: 327, sy: 396, sw: 20, sh: 8, x: 398, y: 525, w: 51, h: 21, px: 423, py: 536 },
             eyelid_lower_r: { sx: 351, sy: 396, sw: 19, sh: 8, x: 560, y: 528, w: 50, h: 20, px: 584, py: 539 },
             cheek_l: { sx: 4, sy: 434, sw: 10, sh: 8, x: 408, y: 558, w: 26, h: 21, px: 419, py: 570 },
-            nose: { sx: 18, sy: 434, sw: 3, sh: 6, x: 493, y: 537, w: 8, h: 17, px: 496, py: 545 }
+            nose: { sx: 18, sy: 434, sw: 3, sh: 6, x: 493, y: 537, w: 8, h: 17, px: 496, py: 545 },
+            bolo_clasp: { sx: 232, sy: 364, sw: 22, sh: 22, x: 495, y: 798, w: 59, h: 59, px: 524, py: 828 }
         }
     };
 
@@ -97,6 +98,13 @@
             this.earL = new Spring(0, 130, 11);
             this.earR = new Spring(0, 130, 11);
             this.bounceScale = new Spring(1, 220, 14);
+
+            // ループタイ（振り子揺れ・上下跳ね・レッドストーン通電粒子）
+            this.tieSwing = new Spring(0, 75, 7);
+            this.tieY = new Spring(0, 140, 12);
+            this.redstoneGlow = new Spring(0, 90, 14);
+            this.redstoneParticles = [];
+            this._nextParticleIn = 0;
 
             this.time = 0;
             this.blinkState = 0;
@@ -218,6 +226,29 @@
                 this.bounceScale.impulse(-0.9);
                 this.earL.impulse(55);
                 this.earR.impulse(-55);
+                this.tieSwing.impulse((Math.random() < 0.5 ? -1 : 1) * 45);
+                this.tieY.impulse(35);
+            }
+        }
+
+        // マイクラのレッドストーンダスト風の赤い四角粒子を発生
+        spawnRedstoneParticles(count) {
+            if (this.reducedMotion) return;
+            for (let i = 0; i < count; i++) {
+                if (this.redstoneParticles.length >= 10) {
+                    this.redstoneParticles.shift();
+                }
+                const angle = -Math.PI * 0.5 + (Math.random() - 0.5) * 2.1;
+                const speed = 28 + Math.random() * 48;
+                this.redstoneParticles.push({
+                    x: (Math.random() - 0.5) * 28,
+                    y: (Math.random() - 0.5) * 18,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 18,
+                    size: 6 + Math.random() * 4,
+                    life: 0,
+                    maxLife: 0.55 + Math.random() * 0.45
+                });
             }
         }
 
@@ -231,6 +262,10 @@
             this.bounceScale.impulse(-1.4);
             this.earL.impulse(-100);
             this.earR.impulse(100);
+            this.tieSwing.impulse((Math.random() < 0.5 ? -1 : 1) * 85);
+            this.tieY.impulse(45);
+            this.redstoneGlow.value = 1.0;
+            this.spawnRedstoneParticles(6);
         }
 
         bindEvents() {
@@ -322,10 +357,18 @@
                     this.headAngle.impulse((Math.random() < 0.5 ? -1 : 1) * 95);
                     this.earL.impulse(-130);
                     this.earR.impulse(130);
+                    this.tieSwing.impulse((Math.random() < 0.5 ? -1 : 1) * 65);
+                    this.tieY.impulse(40);
+                    this.redstoneGlow.value = Math.max(this.redstoneGlow.value, 0.9);
+                    this.spawnRedstoneParticles(4);
                 } else {
                     this.bounceScale.impulse(-1.6);
                     this.earL.impulse(-85);
                     this.earR.impulse(85);
+                    this.tieSwing.impulse((Math.random() < 0.5 ? -1 : 1) * 42);
+                    this.tieY.impulse(30);
+                    this.redstoneGlow.value = Math.max(this.redstoneGlow.value, 0.85);
+                    this.spawnRedstoneParticles(3);
                 }
 
                 this.headY.impulse(85);
@@ -398,6 +441,10 @@
                     this.headAngle.impulse(-110);
                     this.earL.impulse(-160);
                     this.earR.impulse(160);
+                    this.tieSwing.impulse(-110);
+                    this.tieY.impulse(60);
+                    this.redstoneGlow.value = 1.0;
+                    this.spawnRedstoneParticles(6);
                     spawnScreenCrack(this.reducedMotion, this.stageEl);
                 }
                 if (this.gunshotElapsed >= this.gunshotDuration) {
@@ -512,6 +559,34 @@
             this.earR.step(dt);
             this.bounceScale.step(dt);
             this.eyeOpenness.step(dt);
+
+            // ループタイの振り子揺れとレッドストーン通電状態の更新
+            this.tieSwing.target = this.headAngle.value * 1.4 - this.headAngle.velocity * 0.22 - this.headX.velocity * 0.06;
+            this.tieY.target = this.headY.value * 0.22;
+            this.tieSwing.step(dt);
+            this.tieY.step(dt);
+
+            this.redstoneGlow.target = (this.gunshotActive || this.angerTimer > 0) ? 0.75 : 0;
+            this.redstoneGlow.step(dt);
+
+            if ((this.gunshotActive || this.angerTimer > 0) && !this.reducedMotion) {
+                this._nextParticleIn -= dt;
+                if (this._nextParticleIn <= 0) {
+                    this._nextParticleIn = 0.24 + Math.random() * 0.22;
+                    this.spawnRedstoneParticles(1);
+                }
+            }
+            for (let i = this.redstoneParticles.length - 1; i >= 0; i--) {
+                const pt = this.redstoneParticles[i];
+                pt.life += dt;
+                if (pt.life >= pt.maxLife) {
+                    this.redstoneParticles.splice(i, 1);
+                } else {
+                    pt.x += pt.vx * dt;
+                    pt.y += pt.vy * dt;
+                    pt.vy -= 22 * dt;
+                }
+            }
         }
 
         drawPart(key, dx = 0, dy = 0, angleDeg = 0, scaleY = 1) {
@@ -586,6 +661,113 @@
                 ctx.stroke();
             }
             ctx.restore();
+        }
+
+        // 首元のレッドストーンダスト・ループタイ（V字首紐・垂れ紐2本・剣先チップ・通電粒子）を描画
+        drawBoloTie(bodyBreathY) {
+            const clasp = META.parts.bolo_clasp;
+            const cx = clasp.px + this.tieSwing.value * 0.45;
+            const cy = clasp.py + bodyBreathY + this.tieY.value;
+            const ctx = this.ctx;
+
+            // 1. 首に掛かるV字のループタイ紐（頭・垂れ髪の後ろから伸びて留め具へ集まる）
+            const neckLX = 468 + this.headX.value * 0.35;
+            const neckRX = 576 + this.headX.value * 0.35;
+            const neckY = 724 + this.headY.value * 0.35;
+
+            ctx.save();
+            ctx.strokeStyle = '#1e1e1e';
+            ctx.lineWidth = 7.5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(neckLX, neckY);
+            ctx.quadraticCurveTo(neckLX + 10, cy - 42, cx - 7, cy - 4);
+            ctx.moveTo(neckRX, neckY);
+            ctx.quadraticCurveTo(neckRX - 10, cy - 42, cx + 7, cy - 4);
+            ctx.stroke();
+
+            // 2. 留め具から下へ垂れる2本の紐＋細長い剣先チップ
+            const swL = this.tieSwing.value * 1.35;
+            const swR = this.tieSwing.value * 1.15;
+            const cords = [
+                {
+                    sx: cx - 8,
+                    sy: cy + 12,
+                    ex: cx - 28 + swL,
+                    ey: cy + 114,
+                    cpx: cx - 18 + swL * 0.45,
+                    cpy: cy + 62
+                },
+                {
+                    sx: cx + 8,
+                    sy: cy + 12,
+                    ex: cx + 26 + swR,
+                    ey: cy + 126,
+                    cpx: cx + 16 + swR * 0.45,
+                    cpy: cy + 68
+                }
+            ];
+
+            for (let i = 0; i < cords.length; i++) {
+                const c = cords[i];
+                ctx.lineWidth = 7.5;
+                ctx.strokeStyle = '#1e1e1e';
+                ctx.beginPath();
+                ctx.moveTo(c.sx, c.sy);
+                ctx.quadraticCurveTo(c.cpx, c.cpy, c.ex, c.ey);
+                ctx.stroke();
+
+                // 紐の傾きに沿った細長い剣先金具チップ
+                const tipAngle = Math.atan2(c.ey - c.cpy, c.ex - c.cpx) - Math.PI * 0.5;
+                ctx.save();
+                ctx.translate(c.ex, c.ey);
+                ctx.rotate(tipAngle);
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#1e1e1e';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(-4.5, -2);
+                ctx.lineTo(4.5, -2);
+                ctx.lineTo(3.5, 17);
+                ctx.lineTo(0, 24);
+                ctx.lineTo(-3.5, 17);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 3. 通電グロー（クリック・怒り・発砲時）
+            const glow = Math.max(0, Math.min(1, this.redstoneGlow.value));
+            if (glow > 0.05) {
+                const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 48);
+                grad.addColorStop(0, `rgba(255, 35, 25, ${(0.38 * glow).toFixed(3)})`);
+                grad.addColorStop(1, 'rgba(255, 35, 25, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // 4. 元の手描きレッドストーンダスト留め具
+            this.drawPart('bolo_clasp', cx - clasp.px, cy - clasp.py, this.tieSwing.value * 0.45);
+
+            // 5. マイクラ風の小さな赤い四角パーティクル
+            if (this.redstoneParticles.length > 0) {
+                ctx.save();
+                for (let i = 0; i < this.redstoneParticles.length; i++) {
+                    const pt = this.redstoneParticles[i];
+                    const alpha = Math.max(0, 1 - pt.life / pt.maxLife);
+                    ctx.fillStyle = (i % 2 === 0)
+                        ? `rgba(255, 42, 42, ${alpha.toFixed(3)})`
+                        : `rgba(255, 108, 92, ${alpha.toFixed(3)})`;
+                    const half = pt.size * 0.5;
+                    ctx.fillRect(cx + pt.x - half, cy + pt.y - half, pt.size, pt.size);
+                }
+                ctx.restore();
+            }
         }
 
         // 12回連打時に構える手描き風モノクロ拳銃・マズルフラッシュ・硝煙を描画
@@ -831,6 +1013,7 @@
 
             const bodyBreathY = Math.sin(this.time * 2.0 - 0.5) * 1.5 * (this.reducedMotion ? 0.2 : 1);
             this.drawPart('body', 0, bodyBreathY);
+            this.drawBoloTie(bodyBreathY);
 
             const hp = META.headPivot;
             ctx.save();
