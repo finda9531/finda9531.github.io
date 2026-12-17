@@ -617,14 +617,37 @@
                 ctx.restore();
             }
 
-            // 拳銃本体（白塗り＋黒線画で元イラストに馴染ませる）
+            // 拳銃と握る手（すべて白抜き＋黒線画のみで元イラストに馴染ませる）
             ctx.lineJoin = 'round';
             ctx.lineCap = 'round';
             ctx.strokeStyle = '#1e1e1e';
+
+            // 1. 奥側レイヤー：右下へ伸びる袖口と手首
+            ctx.lineWidth = 10;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(80, 32);
+            ctx.quadraticCurveTo(148, 86, 210, 165);
+            ctx.lineTo(138, 225);
+            ctx.quadraticCurveTo(86, 152, 54, 104);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 袖の折り返し・シワ線
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(76, 56);
+            ctx.quadraticCurveTo(106, 86, 78, 118);
+            ctx.moveTo(118, 96);
+            ctx.quadraticCurveTo(142, 128, 122, 160);
+            ctx.stroke();
+
+            // 2. 拳銃本体（白抜き＋黒線画）
             ctx.lineWidth = 11;
 
             // グリップ
-            ctx.fillStyle = '#e8e8ec';
+            ctx.fillStyle = '#ffffff';
             ctx.beginPath();
             ctx.moveTo(-8, -14);
             ctx.lineTo(54, -14);
@@ -657,8 +680,8 @@
             ctx.fill();
             ctx.stroke();
 
-            // 銃口側の前面（パース強調）
-            ctx.fillStyle = '#dcdce2';
+            // 銃口側の前面（パース強調・白抜き線画）
+            ctx.fillStyle = '#ffffff';
             ctx.beginPath();
             ctx.ellipse(-96, -47, 16, 31, 0, 0, Math.PI * 2);
             ctx.fill();
@@ -677,6 +700,61 @@
             ctx.lineTo(-82, -92);
             ctx.moveTo(4, -56);
             ctx.lineTo(52, -55);
+            ctx.stroke();
+
+            // 3. 手前側レイヤー：グリップを握る右手（線画のみ）
+            ctx.lineWidth = 8.5;
+            ctx.fillStyle = '#ffffff';
+
+            // 手の甲・手の側面（右側〜手首へつながる）
+            ctx.beginPath();
+            ctx.moveTo(46, -12);
+            ctx.quadraticCurveTo(98, 2, 102, 54);
+            ctx.quadraticCurveTo(98, 104, 56, 106);
+            ctx.lineTo(36, 98);
+            ctx.lineTo(40, 12);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // グリップに巻き付く中指・薬指・小指
+            const fingers = [
+                { x0: 4, y0: 24, x1: 62, y1: 48 },
+                { x0: 8, y0: 48, x1: 64, y1: 71 },
+                { x0: 14, y0: 71, x1: 62, y1: 93 }
+            ];
+            for (let i = 0; i < fingers.length; i++) {
+                const fg = fingers[i];
+                const midY = (fg.y0 + fg.y1) * 0.5;
+                ctx.beginPath();
+                ctx.moveTo(fg.x0 + 10, fg.y0);
+                ctx.lineTo(fg.x1 - 8, fg.y0 + 2);
+                ctx.quadraticCurveTo(fg.x1 + 8, midY, fg.x1 - 8, fg.y1);
+                ctx.lineTo(fg.x0 + 10, fg.y1 - 2);
+                ctx.quadraticCurveTo(fg.x0 - 8, midY, fg.x0 + 10, fg.y0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // 引き金にかける人差し指
+            ctx.beginPath();
+            ctx.moveTo(48, -6);
+            ctx.quadraticCurveTo(12, -10, -18, 4);
+            ctx.quadraticCurveTo(-28, 12, -16, 20);
+            ctx.quadraticCurveTo(14, 18, 48, 18);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // スライド下に添えた親指
+            ctx.beginPath();
+            ctx.moveTo(64, -6);
+            ctx.quadraticCurveTo(46, -24, 18, -22);
+            ctx.quadraticCurveTo(6, -16, 14, -4);
+            ctx.quadraticCurveTo(34, 4, 58, 4);
+            ctx.closePath();
+            ctx.fill();
             ctx.stroke();
 
             // マズルフラッシュ（0.18s〜0.34s）
