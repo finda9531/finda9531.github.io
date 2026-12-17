@@ -10,6 +10,7 @@
     /* ライトモード */
     --bg-gradient: linear-gradient(135deg, #DFCEEA 0%, #B5A0D9 100%);
     --glass-bg: rgba(255, 255, 255, 0.45);
+    --card-fallback-bg: rgba(255, 255, 255, 0.88);
     --glass-border: rgba(255, 255, 255, 0.4);
     --card-shadow: 0 8px 32px 0 rgba(100, 100, 150, 0.2);
 
@@ -34,6 +35,7 @@
     :root {
         --bg-gradient: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #2a2333 100%);
         --glass-bg: rgba(20, 20, 30, 0.65);
+        --card-fallback-bg: rgba(24, 24, 38, 0.92);
         --glass-border: rgba(223, 206, 234, 0.15);
         --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
 
@@ -95,6 +97,7 @@ body {
     top: 0;
     left: 0;
     width: 100%;
+    height: 100vh;
     height: 100dvh;
     background: var(--bg-gradient);
     z-index: -10;
@@ -138,6 +141,7 @@ body {
 /* スクロールコンテナ */
 .snap-container {
     width: 100%;
+    height: 100vh;
     height: 100dvh;
     overflow-y: scroll;
     overflow-x: hidden;
@@ -150,6 +154,7 @@ body {
     ========================================= */
 .snap-section {
     width: 100%;
+    height: 100vh;
     height: 100dvh;
     scroll-snap-align: start;
     display: flex;
@@ -353,6 +358,17 @@ h2 { font-size: 1.2rem; margin-bottom: 1.2rem; padding-bottom: 0.6rem; border-bo
 .repo-info p { margin: 0.4rem 0 0; font-size: 0.85rem; opacity: 0.8; }
 .repo-info .release-note { font-size: 0.75rem; color: var(--text-sub); }
 
+/* JS無効時のリリース一覧 */
+.noscript-releases {
+    margin: 0;
+    padding-left: 1.2rem;
+    line-height: 1.8;
+}
+.noscript-releases a {
+    color: var(--text-main);
+    text-decoration: underline;
+}
+
 /* YouTube (クリック起動ファサード) */
 .video-container {
     position: relative;
@@ -383,6 +399,8 @@ h2 { font-size: 1.2rem; margin-bottom: 1.2rem; padding-bottom: 0.6rem; border-bo
     background: #000;
     cursor: pointer;
     display: block;
+    text-decoration: none;
+    color: inherit;
 }
 
 .yt-facade img {
@@ -476,4 +494,26 @@ h2 { font-size: 1.2rem; margin-bottom: 1.2rem; padding-bottom: 0.6rem; border-bo
     .yt-play-btn {
         transition: none;
     }
+}
+
+/* 劣悪環境（低速回線・データ節約・低スペック端末・FPS低下時）向け自動軽量モード */
+.low-power-mode .background-shapes {
+    display: none;
+}
+.low-power-mode .card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--card-fallback-bg);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+.low-power-mode .snap-container {
+    scroll-behavior: auto;
+}
+.low-power-mode .card,
+.low-power-mode .avatar-stage,
+.low-power-mode .link-btn,
+.low-power-mode .github-card,
+.low-power-mode .yt-facade img,
+.low-power-mode .yt-play-btn {
+    transition: none;
 }

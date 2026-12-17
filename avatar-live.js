@@ -10,8 +10,11 @@
 
     const ATLAS_URL = 'assets/avatar/atlas.webp';
     const DEG2RAD = Math.PI / 180;
-    const ACTIVE_FRAME_MS = 15;   // 最大60fps相当
-    const IDLE_FRAME_MS = 41;     // スリープ・モーション軽減時は約24fpsに間引き
+    // アクティブ時はネイティブリフレッシュレート(120fps等)で駆動し、スリープ・省モーション時のみ間引き
+    const SLEEP_FRAME_MS = 32;    // スリープ時は約30fps
+    const REDUCED_FRAME_MS = 41;  // モーション軽減時は約24fps
+    const SLOW_FRAME_THRESHOLD_MS = 100; // 10fps未満を低FPSとみなす
+    const SLOW_FRAME_LIMIT = 30;         // 連続/累積30回で静止画モードへ自動切替
     const META = {
         baseSize: 1024,
         headPivot: { x: 505, y: 715 },
@@ -112,6 +115,11 @@
             this._rect = null;
             this._rectDirty = true;
             this._resizeRafId = null;
+
+            // 実行時の極端なFPS低下を検知して自動フォールバックするための状態
+            this._slowFrameCount = 0;
+            this._disabledByPerformance = false;
+            this._justResumed = true;
         }
 
         getCanvasRect() {
@@ -129,8 +137,11 @@
                 this.atlas = img;
                 this.ready = true;
                 this.resizeCanvas();
+                this.render();
                 this.bindEvents();
-                this.stageEl.classList.add('is-live-ready');
+                if (!this._disabledByPerformance) {
+                    this.stageEl.classList.add('is-live-ready');
+                }
                 this.syncLoopState();
             };
             img.onerror = (err) => {
@@ -162,14 +173,27 @@
         }
 
         syncLoopState() {
-            const shouldRun = this.ready && this.isInView && this.isPageVisible;
+            const shouldRun = this.ready && this.isInView && this.isPageVisible && !this._disabledByPerformance;
             if (shouldRun && !this._rafId) {
                 this._lastTime = performance.now();
+                this._justResumed = true;
                 this._rafId = requestAnimationFrame((t) => this._loop(t));
             } else if (!shouldRun && this._rafId) {
                 cancelAnimationFrame(this._rafId);
                 this._rafId = null;
             }
+        }
+
+        // 極端な低FPSが続く場合は静止画＋超軽量モードへ安全に退避
+        fallbackToStatic() {
+            if (this._disabledByPerformance) return;
+            this._disabledByPerformance = true;
+            if (this._rafId) {
+                cancelAnimationFrame(this._rafId);
+                this._rafId = null;
+            }
+            this.stageEl.classList.remove('is-live-ready');
+            document.documentElement.classList.add('low-power-mode');
         }
 
         wakeUp() {
@@ -263,14 +287,31 @@
         }
 
         _loop(now) {
-            if (!this.isInView || !this.isPageVisible) {
+            if (!this.isInView || !this.isPageVisible || this._disabledByPerformance) {
                 this._rafId = null;
                 return;
             }
 
             const elapsedMs = now - this._lastTime;
-            const minFrameMs = (this.isSleeping || this.reducedMotion) ? IDLE_FRAME_MS : ACTIVE_FRAME_MS;
-            if (elapsedMs < minFrameMs) {
+
+            if (this._justResumed) {
+                this._justResumed = false;
+            } else if (!this.isSleeping && !this.reducedMotion) {
+                if (elapsedMs > SLOW_FRAME_THRESHOLD_MS) {
+                    this._slowFrameCount++;
+                    if (this._slowFrameCount >= SLOW_FRAME_LIMIT) {
+                        this.fallbackToStatic();
+                        return;
+                    }
+                } else {
+                    this._slowFrameCount = Math.max(0, this._slowFrameCount - 1);
+                }
+            }
+
+            const minFrameMs = this.reducedMotion
+                ? REDUCED_FRAME_MS
+                : (this.isSleeping ? SLEEP_FRAME_MS : 0);
+            if (minFrameMs > 0 && elapsedMs < minFrameMs) {
                 this._rafId = requestAnimationFrame((t) => this._loop(t));
                 return;
             }
@@ -458,7 +499,8 @@
         }
     }
 
-    window.initLiveAvatar = function () {
+    window.initLiveAvatar = function (options) {
+        if (options && options.lowPower) return null;
         const canvas = document.getElementById('avatar-canvas');
         const stageEl = document.getElementById('avatar-stage');
         if (!canvas || !stageEl) return null;

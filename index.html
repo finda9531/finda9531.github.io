@@ -10,8 +10,44 @@
     <meta name="theme-color" content="#1a1a2e" media="(prefers-color-scheme: dark)">
 
     <link rel="icon" type="image/webp" href="assets/avatar/fallback.webp">
-    <link rel="preload" as="image" href="assets/avatar/atlas.webp" type="image/webp">
-    <link rel="stylesheet" href="style.css">
+    <style>
+        /* ファーストビュー即時描画用クリティカルCSS */
+        :root{--accent-color:#DFCEEA;--repo-icon-color:#5D5D5D;--bg-gradient:linear-gradient(135deg,#DFCEEA 0%,#B5A0D9 100%);--glass-bg:rgba(255,255,255,.45);--card-fallback-bg:rgba(255,255,255,.88);--glass-border:rgba(255,255,255,.4);--card-shadow:0 8px 32px 0 rgba(100,100,150,.2);--text-main:#5D5D5D;--text-sub:#666;--title-color:#5D5D5D;--shape-1-color:#FFD1DC;--shape-2-color:#A890D3;--btn-bg:rgba(255,255,255,.8);--btn-border:1px solid rgba(255,255,255,.5);--btn-text:#555;--btn-hover-shadow:0 6px 12px rgba(0,0,0,.1);--line-color:rgba(255,255,255,.5)}
+        @media(prefers-color-scheme:dark){:root{--bg-gradient:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#2a2333 100%);--glass-bg:rgba(20,20,30,.65);--card-fallback-bg:rgba(24,24,38,.92);--glass-border:rgba(223,206,234,.15);--card-shadow:0 8px 32px 0 rgba(0,0,0,.5);--repo-icon-color:var(--accent-color);--text-main:#f0f0f0;--text-sub:#b0b0b0;--title-color:var(--accent-color);--shape-1-color:#4a3b69;--shape-2-color:#2d4059;--btn-bg:rgba(255,255,255,.05);--btn-border:1px solid rgba(255,255,255,.1);--btn-text:#f0f0f0;--btn-hover-shadow:0 0 15px rgba(223,206,234,.2);--line-color:rgba(255,255,255,.15)}body{background-color:#1a1a2e}}
+        .svg-sprite{position:absolute;width:0;height:0;overflow:hidden}
+        .icon{display:inline-block;width:1em;height:1em;vertical-align:-.125em;fill:currentColor;flex-shrink:0}
+        body{margin:0;padding:0;box-sizing:border-box;font-family:"Helvetica Neue",Arial,"Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,sans-serif;color:var(--text-main);overflow:hidden;background-color:var(--accent-color)}
+        .fixed-background{position:fixed;top:0;left:0;width:100%;height:100vh;height:100dvh;background:var(--bg-gradient);z-index:-10;contain:strict;pointer-events:none}
+        .background-shapes div{position:absolute;border-radius:50%;opacity:.7;will-change:transform;animation:float 10s infinite ease-in-out alternate}
+        @media(prefers-color-scheme:dark){.background-shapes div{opacity:.5;animation-duration:12s}}
+        .shape-1{width:540px;height:540px;background:radial-gradient(circle,var(--shape-1-color) 0%,transparent 70%);top:-4%;left:8%}
+        .shape-2{width:480px;height:480px;background:radial-gradient(circle,var(--shape-2-color) 0%,transparent 70%);bottom:-4%;right:8%;animation-delay:-5s}
+        @keyframes float{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(0,30px,0) scale(1.08)}}
+        .snap-container{width:100%;height:100vh;height:100dvh;overflow-y:scroll;overflow-x:hidden;scroll-snap-type:y mandatory;scroll-behavior:smooth}
+        .snap-section{width:100%;height:100vh;height:100dvh;scroll-snap-align:start;display:flex;justify-content:center;align-items:center;padding:2rem;box-sizing:border-box}
+        .card{background:var(--glass-bg);box-shadow:var(--card-shadow);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:24px;border:1px solid var(--glass-border);padding:2rem;width:100%;box-sizing:border-box;text-align:left;position:relative}
+        .snap-section .card{max-width:400px;width:100%;height:auto;margin:0 auto}
+        .text-center{text-align:center}
+        .avatar-widget{display:flex;flex-direction:column;align-items:center;margin:0 auto 1.5rem}
+        .avatar-stage{position:relative;width:136px;height:136px;border-radius:50%;overflow:hidden;background:#fff;box-shadow:0 8px 20px rgba(0,0,0,.12),0 0 0 2px var(--glass-border);cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+        .avatar{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+        .avatar-fallback{position:absolute;inset:0;transition:opacity .25s ease}
+        .avatar-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .25s ease}
+        .avatar-stage.is-live-ready .avatar-fallback{opacity:0;pointer-events:none}
+        .avatar-stage.is-live-ready .avatar-canvas{opacity:1}
+        h1{font-size:2rem;margin:.5rem 0;color:var(--title-color);text-align:center;font-weight:700}
+        .location-info{display:flex;justify-content:center;gap:24px;margin-bottom:2rem;font-size:.9rem;color:var(--text-sub)}
+        .location-info div{display:flex;align-items:center;gap:8px}
+        .bio{font-size:1rem;color:var(--text-sub);margin-bottom:2rem;line-height:1.7;text-align:center}
+        .links{display:flex;flex-direction:column;gap:12px}
+        .link-btn{display:flex;align-items:center;justify-content:center;text-decoration:none;padding:14px 20px;border-radius:50px;font-weight:700;font-size:1rem;background:var(--btn-bg);color:var(--btn-text);border:var(--btn-border)}
+        .link-btn .icon{margin-right:10px;font-size:1.2rem}
+        @media(max-width:768px){.card{padding:1.5rem}.snap-section .card{max-width:90%}}
+        .low-power-mode .background-shapes{display:none}
+        .low-power-mode .card{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--card-fallback-bg);box-shadow:0 4px 16px rgba(0,0,0,.12)}
+    </style>
+    <link rel="preload" href="style.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="style.css"></noscript>
 </head>
 <body>
     <!-- 外部Font Awesome CDNを廃止し、使用アイコン9種のみをインラインSVGスプライトで定義 -->
@@ -58,7 +94,7 @@
             <div class="card text-center">
                 <div class="avatar-widget">
                     <div id="avatar-stage" class="avatar-stage">
-                        <img src="assets/avatar/fallback.webp" id="avatar" alt="findaのアイコン" width="136" height="136" decoding="async" fetchpriority="high" class="avatar avatar-fallback">
+                        <img src="data:image/webp;base64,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" id="avatar" alt="findaのアイコン" width="136" height="136" decoding="sync" class="avatar avatar-fallback">
                         <canvas id="avatar-canvas" class="avatar-canvas" aria-label="動くキャラクターアイコン"></canvas>
                     </div>
                 </div>
@@ -93,13 +129,23 @@
 
             <div class="card reveal-target">
                 <h2><svg class="icon" aria-hidden="true"><use href="#icon-code"></use></svg> Latest Release</h2>
-                <div id="release-container"></div>
+                <div id="release-container">
+                    <noscript>
+                        <ul class="noscript-releases">
+                            <li><a href="https://github.com/finda9531/metier/releases" target="_blank" rel="noopener noreferrer">metier1.3.1 (メモ帳)</a></li>
+                            <li><a href="https://chromewebstore.google.com/detail/ealps-login-helper/albeikojhajhbabpafcilclmcnffdkik?authuser=0&hl=ja" target="_blank" rel="noopener noreferrer">eAlps Login Helper (Chrome)</a></li>
+                            <li><a href="https://github.com/finda9531/-/releases" target="_blank" rel="noopener noreferrer">eAlps Login Helper (GitHub)</a></li>
+                            <li><a href="https://finda9531.github.io/anki-card-converter/" target="_blank" rel="noopener noreferrer">Anki .txt to .csv convertor</a></li>
+                            <li><a href="https://github.com/finda9531/anki-txt-to-apkg-con/releases" target="_blank" rel="noopener noreferrer">Anki .txt convertor</a></li>
+                        </ul>
+                    </noscript>
+                </div>
             </div>
 
             <div class="card reveal-target col-span-2">
                 <h2><svg class="icon" aria-hidden="true"><use href="#icon-youtube"></use></svg> minecraft</h2>
                 <div class="video-container">
-                    <button type="button" class="yt-facade" data-video-id="--1pp-LdBh8" aria-label="YouTube動画を再生: minecraft まるばつゲーム">
+                    <a href="https://youtu.be/--1pp-LdBh8" target="_blank" rel="noopener noreferrer" class="yt-facade" data-video-id="--1pp-LdBh8" aria-label="YouTube動画を再生: minecraft まるばつゲーム">
                         <picture>
                             <source srcset="https://i.ytimg.com/vi_webp/--1pp-LdBh8/sddefault.webp" type="image/webp">
                             <img src="https://i.ytimg.com/vi/--1pp-LdBh8/hqdefault.jpg" alt="YouTube動画のサムネイル" loading="lazy" decoding="async" width="640" height="480">
@@ -107,7 +153,7 @@
                         <span class="yt-play-btn" aria-hidden="true">
                             <svg class="icon" viewBox="0 0 24 24"><use href="#icon-play"></use></svg>
                         </span>
-                    </button>
+                    </a>
                 </div>
                 <p class="video-desc">
                     まるばつゲームつくったよ

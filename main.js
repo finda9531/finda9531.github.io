@@ -99,25 +99,82 @@ function renderReleases() {
 }
 
 /* =========================================
-   YouTube クリック起動ファサード
+   環境判定 (劣悪回線・データ節約・低スペック端末を検出)
    ========================================= */
-function initYouTubeFacades() {
-    const facades = document.querySelectorAll('.yt-facade[data-video-id]');
-    facades.forEach(button => {
-        button.addEventListener('click', () => {
-            const videoId = button.dataset.videoId;
-            if (!videoId) return;
+function detectLowPowerEnvironment() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('lite') === '1') return true;
+    } catch (_) {
+        // URLSearchParams非対応時は無視
+    }
 
-            const iframe = document.createElement('iframe');
-            iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
-            iframe.title = 'YouTube video player';
-            iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-            iframe.allowFullscreen = true;
-            iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn) {
+        if (conn.saveData) return true;
+        if (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g') return true;
+    }
 
-            button.replaceWith(iframe);
+    if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2) {
+        return true;
+    }
+    if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 2) {
+        return true;
+    }
+
+    return false;
+}
+
+/* =========================================
+   YouTube ファサード展開 (通常環境は自動ロード、劣悪環境はクリック時ロード)
+   ========================================= */
+function upgradeYouTubeFacade(linkEl, autoplay) {
+    if (!linkEl || linkEl.dataset.upgraded === '1') return;
+    const videoId = linkEl.dataset.videoId;
+    if (!videoId) return;
+
+    linkEl.dataset.upgraded = '1';
+    const query = autoplay ? 'autoplay=1&rel=0' : 'rel=0';
+    const iframe = document.createElement('iframe');
+    iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?${query}`;
+    iframe.title = 'YouTube video player';
+    iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    iframe.allowFullscreen = true;
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+
+    linkEl.replaceWith(iframe);
+}
+
+function initYouTubeFacades(isLowPower) {
+    const facades = Array.from(document.querySelectorAll('.yt-facade[data-video-id]'));
+    if (facades.length === 0) return;
+
+    facades.forEach(linkEl => {
+        linkEl.addEventListener('click', (e) => {
+            e.preventDefault();
+            upgradeYouTubeFacade(linkEl, true);
         }, { once: true });
     });
+
+    // 通常・高スペック環境では初回表示完了後にアイドル時間で自動読み込み
+    if (!isLowPower) {
+        const scheduleAutoUpgrade = () => {
+            const run = () => {
+                facades.forEach(linkEl => upgradeYouTubeFacade(linkEl, false));
+            };
+            if ('requestIdleCallback' in window) {
+                window.requestIdleCallback(run, { timeout: 1500 });
+            } else {
+                window.setTimeout(run, 250);
+            }
+        };
+
+        if (document.readyState === 'complete') {
+            scheduleAutoUpgrade();
+        } else {
+            window.addEventListener('load', scheduleAutoUpgrade, { once: true });
+        }
+    }
 }
 
 /* =========================================
@@ -153,9 +210,17 @@ function initObserver() {
 /* =========================================
    動くアイコンの初期化
    ========================================= */
-function initAvatarLoader() {
-    if (typeof window.initLiveAvatar === 'function') {
-        window.initLiveAvatar();
+function initAvatarLoader(isLowPower) {
+    // 劣悪環境では静止画アイコンのまま維持（atlas.webp を読み込まない）
+    if (isLowPower || typeof window.initLiveAvatar !== 'function') return;
+
+    // 初回ペイント（最初のカード＋静止画アイコン）を確実に完了させてからアバター駆動を開始
+    if ('requestAnimationFrame' in window) {
+        window.requestAnimationFrame(() => {
+            window.initLiveAvatar({ lowPower: false });
+        });
+    } else {
+        window.initLiveAvatar({ lowPower: false });
     }
 }
 
@@ -163,10 +228,15 @@ function initAvatarLoader() {
    初期化実行
    ========================================= */
 function initApp() {
-    renderReleases();     // リリース情報の生成
-    initYouTubeFacades(); // YouTubeファサード設定
-    initObserver();       // スクロール出現アニメーション開始
-    initAvatarLoader();   // アバター描画の初期化
+    const isLowPower = detectLowPowerEnvironment();
+    if (isLowPower) {
+        document.documentElement.classList.add('low-power-mode');
+    }
+
+    renderReleases();                // リリース情報の生成
+    initYouTubeFacades(isLowPower);  // YouTube設定（通常時は自動読込、劣悪時はクリック読込）
+    initObserver();                  // スクロール出現アニメーション開始
+    initAvatarLoader(isLowPower);    // アバター描画の初期化
 }
 
 if (document.readyState === 'loading') {
