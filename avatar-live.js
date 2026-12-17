@@ -9,6 +9,9 @@
     'use strict';
 
     const ATLAS_URL = 'assets/avatar/atlas.webp';
+    const DEG2RAD = Math.PI / 180;
+    const ACTIVE_FRAME_MS = 15;   // 最大60fps相当
+    const IDLE_FRAME_MS = 41;     // スリープ・モーション軽減時は約24fpsに間引き
     const META = {
         baseSize: 1024,
         headPivot: { x: 505, y: 715 },
@@ -104,6 +107,19 @@
             this.isPageVisible = !document.hidden;
             this._lastTime = performance.now();
             this._rafId = null;
+
+            // Forced Reflow防止用の矩形キャッシュとリサイズスロットルフラグ
+            this._rect = null;
+            this._rectDirty = true;
+            this._resizeRafId = null;
+        }
+
+        getCanvasRect() {
+            if (this._rectDirty || !this._rect) {
+                this._rect = this.canvas.getBoundingClientRect();
+                this._rectDirty = false;
+            }
+            return this._rect;
         }
 
         init() {
@@ -124,13 +140,25 @@
         }
 
         resizeCanvas() {
-            const rect = this.canvas.getBoundingClientRect();
+            this._rectDirty = true;
+            const rect = this.getCanvasRect();
             const size = Math.max(rect.width || 136, 136);
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            this.canvas.width = Math.round(size * dpr);
-            this.canvas.height = Math.round(size * dpr);
+            const nextSize = Math.round(size * dpr);
+
+            if (this.canvas.width === nextSize && this.canvas.height === nextSize) {
+                return;
+            }
+
+            this.canvas.width = nextSize;
+            this.canvas.height = nextSize;
             this.ctx.imageSmoothingEnabled = true;
             this.ctx.imageSmoothingQuality = 'medium';
+
+            // リサイズによるCanvasクリア直後の白フラッシュを防止
+            if (this.ready) {
+                this.render();
+            }
         }
 
         syncLoopState() {
@@ -155,7 +183,22 @@
         }
 
         bindEvents() {
-            window.addEventListener('resize', () => this.resizeCanvas());
+            window.addEventListener('resize', () => {
+                this._rectDirty = true;
+                if (this._resizeRafId) return;
+                this._resizeRafId = requestAnimationFrame(() => {
+                    this._resizeRafId = null;
+                    this.resizeCanvas();
+                });
+            }, { passive: true });
+
+            // スクロールコンテナ内の移動でキャッシュ矩形を無効化
+            const scrollContainer = document.querySelector('.snap-container');
+            if (scrollContainer) {
+                scrollContainer.addEventListener('scroll', () => {
+                    this._rectDirty = true;
+                }, { passive: true });
+            }
 
             document.addEventListener('visibilitychange', () => {
                 this.isPageVisible = !document.hidden;
@@ -165,13 +208,19 @@
             if ('IntersectionObserver' in window) {
                 const io = new IntersectionObserver((entries) => {
                     this.isInView = entries[0] ? entries[0].isIntersecting : true;
+                    this._rectDirty = true;
                     this.syncLoopState();
-                }, { threshold: 0.01 });
+                }, {
+                    root: scrollContainer || null,
+                    threshold: 0.01
+                });
                 io.observe(this.stageEl);
             }
 
             window.addEventListener('pointermove', (e) => {
-                const rect = this.canvas.getBoundingClientRect();
+                if (!this.isInView || !this.isPageVisible) return;
+
+                const rect = this.getCanvasRect();
                 const dx = e.clientX - (rect.left + rect.width * 0.5);
                 const dy = e.clientY - (rect.top + rect.height * 0.5);
                 this.pointerTargetX = Math.max(-1, Math.min(1, dx / Math.max(window.innerWidth * 0.35, 220)));
@@ -218,7 +267,15 @@
                 this._rafId = null;
                 return;
             }
-            const dt = Math.min(Math.max((now - this._lastTime) / 1000, 0.001), 0.05);
+
+            const elapsedMs = now - this._lastTime;
+            const minFrameMs = (this.isSleeping || this.reducedMotion) ? IDLE_FRAME_MS : ACTIVE_FRAME_MS;
+            if (elapsedMs < minFrameMs) {
+                this._rafId = requestAnimationFrame((t) => this._loop(t));
+                return;
+            }
+
+            const dt = Math.min(Math.max(elapsedMs / 1000, 0.001), 0.05);
             this._lastTime = now;
 
             this.update(dt, now);
@@ -309,7 +366,7 @@
             const ctx = this.ctx;
             ctx.save();
             ctx.translate(p.px + dx, p.py + dy);
-            if (angleDeg !== 0) ctx.rotate((angleDeg * Math.PI) / 180);
+            if (angleDeg !== 0) ctx.rotate(angleDeg * DEG2RAD);
             if (scaleY !== 1) ctx.scale(1, scaleY);
             ctx.drawImage(this.atlas, p.sx, p.sy, p.sw, p.sh, p.x - p.px, p.y - p.py, p.w, p.h);
             ctx.restore();
@@ -329,10 +386,11 @@
 
                 ctx.save();
                 ctx.beginPath();
-                eye.clip.forEach(([cx, cy], i) => {
-                    if (i === 0) ctx.moveTo(cx + px, cy + py);
-                    else ctx.lineTo(cx + px, cy + py);
-                });
+                for (let i = 0; i < eye.clip.length; i++) {
+                    const pt = eye.clip[i];
+                    if (i === 0) ctx.moveTo(pt[0] + px, pt[1] + py);
+                    else ctx.lineTo(pt[0] + px, pt[1] + py);
+                }
                 ctx.closePath();
                 ctx.clip();
 
@@ -372,7 +430,7 @@
             const hp = META.headPivot;
             ctx.save();
             ctx.translate(hp.x + this.headX.value, hp.y + this.headY.value);
-            ctx.rotate((this.headAngle.value * Math.PI) / 180);
+            ctx.rotate(this.headAngle.value * DEG2RAD);
             ctx.translate(-hp.x, -hp.y);
 
             this.drawPart('ear_left', 0, 0, this.earL.value);
