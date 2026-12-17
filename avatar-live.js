@@ -1,27 +1,60 @@
 /**
- * avatar-live.js
- * 元イラストの線画パーツ（＋元の赤い留め具）のみを Live2D 風に駆動する Canvas 2D エンジン
- * - 新規の色付け・記号（ハート/Z）・人工的な表情変形は行わず、元絵のタッチだけで動かす
- * - マウス/タッチ視線追従・控えめな顔パーツ視差・頭の傾き
- * - バネ減衰物理（頭・左右猫耳・クリック時の軽い弾み）
- * - 元絵の上下まぶたパーツを使った自然なまばたき＆呼吸
- * - 無操作15秒で「たいてい寝てます」連動の静かな居眠り（目閉じ＋コクリ揺れ）
+ * avatar-live.js (軽量版)
+ * 単一 WebP スプライトアトラス (assets/avatar/atlas.webp) のみを使用し、
+ * 元イラストの線画パーツ（＋元の赤い留め具）だけを Live2D 風に駆動する Canvas 2D エンジン
+ * - HTTPリクエスト: atlas.webp 1本のみ (manifest.json 廃止)
+ * - 画面外(IntersectionObserver) & バックグラウンドタブ(visibilitychange)で描画完全停止
  */
 (function () {
     'use strict';
 
+    const ATLAS_URL = 'assets/avatar/atlas.webp';
+    const META = {
+        baseSize: 1024,
+        headPivot: { x: 505, y: 715 },
+        eyes: {
+            left: {
+                center: { x: 421, y: 493 },
+                maxOffset: { x: 10.5, y: 7.5 },
+                clip: [[395, 468], [420, 463], [443, 472], [447, 495], [438, 518], [418, 524], [398, 516], [394, 492]]
+            },
+            right: {
+                center: { x: 588, y: 494 },
+                maxOffset: { x: 10.5, y: 7.5 },
+                clip: [[562, 484], [574, 468], [594, 465], [612, 476], [616, 498], [608, 518], [586, 524], [566, 512]]
+            }
+        },
+        parts: {
+            head_base: { sx: 4, sy: 4, sw: 260, sh: 284, x: 155, y: 110, w: 694, h: 756, px: 505, py: 520 },
+            body: { sx: 4, sy: 292, sw: 224, sh: 100, x: 247, y: 715, w: 597, h: 268, px: 512, py: 840 },
+            ear_left: { sx: 232, sy: 292, sw: 63, sh: 69, x: 179, y: 103, w: 167, h: 183, px: 262, py: 202 },
+            ear_right: { sx: 299, sy: 292, sw: 58, sh: 68, x: 617, y: 88, w: 155, h: 180, px: 695, py: 186 },
+            hood_face: { sx: 4, sy: 396, sw: 87, sh: 34, x: 370, y: 130, w: 232, h: 91, px: 486, py: 175 },
+            eyelid_upper_l: { sx: 95, sy: 396, sw: 26, sh: 27, x: 380, y: 454, w: 70, h: 73, px: 416, py: 486 },
+            eyelid_upper_r: { sx: 125, sy: 396, sw: 27, sh: 27, x: 558, y: 457, w: 71, h: 73, px: 595, py: 488 },
+            pupil_l: { sx: 156, sy: 396, sw: 22, sh: 24, x: 392, y: 463, w: 58, h: 64, px: 421, py: 493 },
+            pupil_r: { sx: 182, sy: 396, sw: 22, sh: 24, x: 560, y: 464, w: 59, h: 65, px: 588, py: 494 },
+            brow_l: { sx: 208, sy: 396, sw: 30, sh: 14, x: 366, y: 423, w: 80, h: 36, px: 404, py: 434 },
+            cheek_r: { sx: 242, sy: 396, sw: 10, sh: 9, x: 575, y: 559, w: 26, h: 23, px: 587, py: 570 },
+            mouth_normal: { sx: 256, sy: 396, sw: 35, sh: 9, x: 460, y: 620, w: 94, h: 25, px: 505, py: 634 },
+            brow_r: { sx: 295, sy: 396, sw: 28, sh: 8, x: 562, y: 427, w: 76, h: 22, px: 600, py: 435 },
+            eyelid_lower_l: { sx: 327, sy: 396, sw: 20, sh: 8, x: 398, y: 525, w: 51, h: 21, px: 423, py: 536 },
+            eyelid_lower_r: { sx: 351, sy: 396, sw: 19, sh: 8, x: 560, y: 528, w: 50, h: 20, px: 584, py: 539 },
+            cheek_l: { sx: 4, sy: 434, sw: 10, sh: 8, x: 408, y: 558, w: 26, h: 21, px: 419, py: 570 },
+            nose: { sx: 18, sy: 434, sw: 3, sh: 6, x: 493, y: 537, w: 8, h: 17, px: 496, py: 545 }
+        }
+    };
+
     class Spring {
-        constructor(value = 0, stiffness = 140, damping = 16) {
-            this.value = value;
-            this.target = value;
+        constructor(v = 0, k = 140, d = 16) {
+            this.value = v;
+            this.target = v;
             this.velocity = 0;
-            this.stiffness = stiffness;
-            this.damping = damping;
+            this.k = k;
+            this.d = d;
         }
         step(dt) {
-            const force = (this.target - this.value) * this.stiffness;
-            const accel = force - this.velocity * this.damping;
-            this.velocity += accel * dt;
+            this.velocity += ((this.target - this.value) * this.k - this.velocity * this.d) * dt;
             this.value += this.velocity * dt;
             return this.value;
         }
@@ -31,27 +64,21 @@
     }
 
     class LiveAvatarController {
-        constructor(options) {
-            this.canvas = options.canvas;
-            this.ctx = this.canvas.getContext('2d');
-            this.stageEl = options.stageEl;
-            this.manifestUrl = options.manifestUrl || 'assets/avatar/manifest.json';
-            this.assetsBase = options.assetsBase || 'assets/avatar/';
+        constructor(canvas, stageEl) {
+            this.canvas = canvas;
+            this.ctx = canvas.getContext('2d', { alpha: false });
+            this.stageEl = stageEl;
+            this.atlas = null;
+            this.ready = false;
 
             this.reducedMotion = window.matchMedia &&
                 window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-            this.manifest = null;
-            this.images = {};
-            this.ready = false;
-
-            // 居眠り（「たいてい寝てます」連動：無操作15秒）
             this.autoSleepTimeoutMs = 15000;
             this.lastInteractionAt = performance.now();
             this.isSleeping = false;
             this.eyeOpenness = new Spring(1, 180, 22);
 
-            // ポインタ追従（-1..1）
             this.pointerTargetX = 0;
             this.pointerTargetY = 0;
             this.gazeX = new Spring(0, 180, 20);
@@ -63,61 +90,58 @@
             this.earR = new Spring(0, 130, 11);
             this.bounceScale = new Spring(1, 220, 14);
 
-            // タイマー
             this.time = 0;
-            this.blinkState = 0; // 0=開, 1=閉
+            this.blinkState = 0;
             this._blinkPhase = 0;
             this.nextBlinkIn = 2.6;
             this.doubleBlinkQueued = false;
             this.nextEarTwitchIn = 4.2;
 
-            // なでなで判定（静かに目を閉じるのみ）
             this.petScore = 0;
             this.lastLocalPointer = null;
 
+            this.isInView = true;
+            this.isPageVisible = !document.hidden;
             this._lastTime = performance.now();
             this._rafId = null;
         }
 
-        async init() {
-            try {
-                const res = await fetch(this.manifestUrl);
-                if (!res.ok) throw new Error('manifest load failed');
-                this.manifest = await res.json();
-
-                const entries = Object.entries(this.manifest.parts);
-                await Promise.all(entries.map(([key, info]) => {
-                    return new Promise((resolve, reject) => {
-                        const img = new Image();
-                        img.onload = () => {
-                            this.images[key] = img;
-                            resolve();
-                        };
-                        img.onerror = () => reject(new Error('Failed to load ' + info.file));
-                        img.src = this.assetsBase + info.file;
-                    });
-                }));
-
+        init() {
+            const img = new Image();
+            img.decoding = 'async';
+            img.onload = () => {
+                this.atlas = img;
                 this.ready = true;
                 this.resizeCanvas();
                 this.bindEvents();
-                if (this.stageEl) {
-                    this.stageEl.classList.add('is-live-ready');
-                }
-                this._lastTime = performance.now();
-                this._loop(this._lastTime);
-            } catch (err) {
+                this.stageEl.classList.add('is-live-ready');
+                this.syncLoopState();
+            };
+            img.onerror = (err) => {
                 console.warn('LiveAvatar fallback to static image:', err);
-            }
+            };
+            img.src = ATLAS_URL;
         }
 
         resizeCanvas() {
-            if (!this.canvas) return;
             const rect = this.canvas.getBoundingClientRect();
             const size = Math.max(rect.width || 136, 136);
-            const dpr = Math.min(window.devicePixelRatio || 1, 3);
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
             this.canvas.width = Math.round(size * dpr);
             this.canvas.height = Math.round(size * dpr);
+            this.ctx.imageSmoothingEnabled = true;
+            this.ctx.imageSmoothingQuality = 'medium';
+        }
+
+        syncLoopState() {
+            const shouldRun = this.ready && this.isInView && this.isPageVisible;
+            if (shouldRun && !this._rafId) {
+                this._lastTime = performance.now();
+                this._rafId = requestAnimationFrame((t) => this._loop(t));
+            } else if (!shouldRun && this._rafId) {
+                cancelAnimationFrame(this._rafId);
+                this._rafId = null;
+            }
         }
 
         wakeUp() {
@@ -133,21 +157,27 @@
         bindEvents() {
             window.addEventListener('resize', () => this.resizeCanvas());
 
-            window.addEventListener('pointermove', (e) => {
-                if (!this.canvas) return;
-                const rect = this.canvas.getBoundingClientRect();
-                const cx = rect.left + rect.width * 0.5;
-                const cy = rect.top + rect.height * 0.5;
-                const dx = e.clientX - cx;
-                const dy = e.clientY - cy;
-                const normX = Math.max(-1, Math.min(1, dx / Math.max(window.innerWidth * 0.35, 220)));
-                const normY = Math.max(-1, Math.min(1, dy / Math.max(window.innerHeight * 0.35, 200)));
+            document.addEventListener('visibilitychange', () => {
+                this.isPageVisible = !document.hidden;
+                this.syncLoopState();
+            });
 
-                this.pointerTargetX = normX;
-                this.pointerTargetY = normY;
+            if ('IntersectionObserver' in window) {
+                const io = new IntersectionObserver((entries) => {
+                    this.isInView = entries[0] ? entries[0].isIntersecting : true;
+                    this.syncLoopState();
+                }, { threshold: 0.01 });
+                io.observe(this.stageEl);
+            }
+
+            window.addEventListener('pointermove', (e) => {
+                const rect = this.canvas.getBoundingClientRect();
+                const dx = e.clientX - (rect.left + rect.width * 0.5);
+                const dy = e.clientY - (rect.top + rect.height * 0.5);
+                this.pointerTargetX = Math.max(-1, Math.min(1, dx / Math.max(window.innerWidth * 0.35, 220)));
+                this.pointerTargetY = Math.max(-1, Math.min(1, dy / Math.max(window.innerHeight * 0.35, 200)));
                 this.wakeUp();
 
-                // 頭上半分でカーソルを動かした時は静かに目を閉じてわずかに揺れる
                 const lx = (e.clientX - rect.left) / Math.max(rect.width, 1);
                 const ly = (e.clientY - rect.top) / Math.max(rect.height, 1);
                 if (lx >= 0.08 && lx <= 0.92 && ly >= 0.04 && ly <= 0.45) {
@@ -173,85 +203,70 @@
                 this.lastLocalPointer = null;
             });
 
-            if (this.stageEl) {
-                this.stageEl.addEventListener('click', () => {
-                    this.wakeUp();
-                    this.bounceScale.impulse(-1.6);
-                    this.headY.impulse(85);
-                    this.earL.impulse(-85);
-                    this.earR.impulse(85);
-                    // 自然な1回まばたき
-                    if (this._blinkPhase === 0) {
-                        this._blinkPhase = 0.001;
-                    }
-                });
-            }
+            this.stageEl.addEventListener('click', () => {
+                this.wakeUp();
+                this.bounceScale.impulse(-1.6);
+                this.headY.impulse(85);
+                this.earL.impulse(-85);
+                this.earR.impulse(85);
+                if (this._blinkPhase === 0) this._blinkPhase = 0.001;
+            });
         }
 
         _loop(now) {
-            const rawDt = (now - this._lastTime) / 1000;
+            if (!this.isInView || !this.isPageVisible) {
+                this._rafId = null;
+                return;
+            }
+            const dt = Math.min(Math.max((now - this._lastTime) / 1000, 0.001), 0.05);
             this._lastTime = now;
-            const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 
             this.update(dt, now);
             this.render();
-
             this._rafId = requestAnimationFrame((t) => this._loop(t));
         }
 
         update(dt, now) {
             this.time += dt;
-            const motionScale = this.reducedMotion ? 0.25 : 1.0;
+            const ms = this.reducedMotion ? 0.25 : 1.0;
 
-            // 無操作15秒で静かに居眠り
             if (!this.isSleeping && now - this.lastInteractionAt > this.autoSleepTimeoutMs) {
                 this.isSleeping = true;
             }
 
-            // なでなで減衰
             this.petScore = Math.max(0, this.petScore - dt * 0.9);
             const isPetting = this.petScore > 0.35;
 
-            let targetGazeX = this.pointerTargetX;
-            let targetGazeY = this.pointerTargetY;
-            let targetAngle = this.pointerTargetX * 4.0 * motionScale;
-            let targetHeadX = this.pointerTargetX * 7.0 * motionScale;
-            let targetHeadY = this.pointerTargetY * 4.2 * motionScale;
+            let gx = this.pointerTargetX;
+            let gy = this.pointerTargetY;
+            let ang = gx * 4.0 * ms;
+            let hx = gx * 7.0 * ms;
+            let hy = gy * 4.2 * ms;
 
             if (this.isSleeping) {
-                const nod = Math.sin(this.time * 1.25);
-                const nodDrop = Math.max(0, Math.sin(this.time * 0.6)) * 4.0;
-                targetGazeX *= 0.15;
-                targetGazeY = 0.35;
-                targetAngle = (nod * 2.4 + 2.8) * motionScale;
-                targetHeadY += (4.5 + nodDrop) * motionScale;
+                gx *= 0.15;
+                gy = 0.35;
+                ang = (Math.sin(this.time * 1.25) * 2.4 + 2.8) * ms;
+                hy += (4.5 + Math.max(0, Math.sin(this.time * 0.6)) * 4.0) * ms;
             }
 
-            // 呼吸リズム
-            const breath = Math.sin(this.time * 2.0) * 2.0 * motionScale;
-            this.gazeX.target = targetGazeX;
-            this.gazeY.target = targetGazeY;
-            this.headAngle.target = targetAngle;
-            this.headX.target = targetHeadX;
-            this.headY.target = targetHeadY + breath;
+            this.gazeX.target = gx;
+            this.gazeY.target = gy;
+            this.headAngle.target = ang;
+            this.headX.target = hx;
+            this.headY.target = hy + Math.sin(this.time * 2.0) * 2.0 * ms;
 
-            // 耳の追従＋ランダムピクッ
             this.nextEarTwitchIn -= dt;
             if (this.nextEarTwitchIn <= 0) {
                 this.nextEarTwitchIn = 3.5 + Math.random() * 5.0;
                 if (!this.isSleeping && !this.reducedMotion) {
-                    if (Math.random() < 0.5) {
-                        this.earL.impulse(-120);
-                    } else {
-                        this.earR.impulse(120);
-                    }
+                    (Math.random() < 0.5 ? this.earL : this.earR).impulse(Math.random() < 0.5 ? -120 : 120);
                 }
             }
             const earFollow = -this.headAngle.velocity * 0.15;
             this.earL.target = earFollow;
             this.earR.target = earFollow;
 
-            // まばたき制御
             this.nextBlinkIn -= dt;
             if (this.nextBlinkIn <= 0) {
                 if (this.doubleBlinkQueued) {
@@ -261,9 +276,7 @@
                     this.nextBlinkIn = 2.8 + Math.random() * 3.4;
                     if (Math.random() < 0.2) this.doubleBlinkQueued = true;
                 }
-                if (!this.isSleeping && !isPetting) {
-                    this._blinkPhase = 0.001;
-                }
+                if (!this.isSleeping && !isPetting) this._blinkPhase = 0.001;
             }
             if (this._blinkPhase > 0) {
                 this._blinkPhase += dt * 7.5;
@@ -277,11 +290,8 @@
                 this.blinkState = 0;
             }
 
-            // 目の開き具合ターゲット（居眠り中・なでなで中は0、通常はまばたき連動）
-            const targetOpen = (this.isSleeping || isPetting) ? 0.0 : Math.max(0, 1.0 - this.blinkState);
-            this.eyeOpenness.target = targetOpen;
+            this.eyeOpenness.target = (this.isSleeping || isPetting) ? 0.0 : Math.max(0, 1.0 - this.blinkState);
 
-            // バネ更新
             this.gazeX.step(dt);
             this.gazeY.step(dt);
             this.headAngle.step(dt);
@@ -293,136 +303,82 @@
             this.eyeOpenness.step(dt);
         }
 
-        drawPart(key, dx = 0, dy = 0, angleDeg = 0, scaleX = 1, scaleY = 1) {
-            const img = this.images[key];
-            const info = this.manifest.parts[key];
-            if (!img || !info) return;
+        drawPart(key, dx = 0, dy = 0, angleDeg = 0, scaleY = 1) {
+            const p = META.parts[key];
+            if (!p) return;
             const ctx = this.ctx;
-
             ctx.save();
-            const px = info.px + dx;
-            const py = info.py + dy;
-            ctx.translate(px, py);
+            ctx.translate(p.px + dx, p.py + dy);
             if (angleDeg !== 0) ctx.rotate((angleDeg * Math.PI) / 180);
-            if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
-            ctx.drawImage(
-                img,
-                info.x - info.px,
-                info.y - info.py,
-                info.w,
-                info.h
-            );
+            if (scaleY !== 1) ctx.scale(1, scaleY);
+            ctx.drawImage(this.atlas, p.sx, p.sy, p.sw, p.sh, p.x - p.px, p.y - p.py, p.w, p.h);
             ctx.restore();
         }
 
-        drawEyeUnit(side, openness, parallaxX, parallaxY) {
+        drawEyeUnit(side, openness, px, py) {
             const ctx = this.ctx;
-            const isLeft = side === 'left';
-            const suffix = isLeft ? '_l' : '_r';
-            const eyeInfo = this.manifest.eyes[side];
-            const clampedOpen = Math.max(0, Math.min(1, openness));
-            const closedness = 1.0 - clampedOpen;
+            const suffix = side === 'left' ? '_l' : '_r';
+            const eye = META.eyes[side];
+            const open = Math.max(0, Math.min(1, openness));
+            const closed = 1.0 - open;
+            const lidDrop = closed * 32;
 
-            // 元絵の上まぶたを下げつつ平たくして、元絵パーツだけで自然な閉じ目を作る
-            const lidDrop = closedness * 32;
-            const lidScaleY = 0.22 + 0.78 * clampedOpen;
-
-            if (clampedOpen > 0.14) {
-                const gx = this.gazeX.value * eyeInfo.maxOffset.x;
-                const gy = this.gazeY.value * eyeInfo.maxOffset.y;
+            if (open > 0.14) {
+                const gx = this.gazeX.value * eye.maxOffset.x;
+                const gy = this.gazeY.value * eye.maxOffset.y;
 
                 ctx.save();
                 ctx.beginPath();
-                eyeInfo.clip.forEach(([cx, cy], i) => {
-                    const px = cx + parallaxX;
-                    const py = cy + parallaxY;
-                    if (i === 0) ctx.moveTo(px, py);
-                    else ctx.lineTo(px, py);
+                eye.clip.forEach(([cx, cy], i) => {
+                    if (i === 0) ctx.moveTo(cx + px, cy + py);
+                    else ctx.lineTo(cx + px, cy + py);
                 });
                 ctx.closePath();
                 ctx.clip();
 
-                this.drawPart(
-                    'pupil' + suffix,
-                    parallaxX + gx,
-                    parallaxY + gy + closedness * 4,
-                    0,
-                    1,
-                    1
-                );
-
-                // まばたき・居眠りで降りてくる上まぶたより上を白でマスク
-                if (clampedOpen < 0.96) {
+                this.drawPart('pupil' + suffix, px + gx, py + gy + closed * 4);
+                if (open < 0.96) {
                     ctx.fillStyle = '#FFFFFF';
-                    ctx.fillRect(
-                        eyeInfo.center.x - 45 + parallaxX,
-                        eyeInfo.center.y - 45 + parallaxY,
-                        90,
-                        Math.max(0, 18 + lidDrop * 1.15)
-                    );
+                    ctx.fillRect(eye.center.x - 45 + px, eye.center.y - 45 + py, 90, Math.max(0, 18 + lidDrop * 1.15));
                 }
                 ctx.restore();
             }
 
-            // 下まぶた・上まぶたは常に元絵の黒線画パーツのみを描画
-            this.drawPart('eyelid_lower' + suffix, parallaxX, parallaxY - closedness * 2);
-            this.drawPart(
-                'eyelid_upper' + suffix,
-                parallaxX,
-                parallaxY + lidDrop,
-                0,
-                1,
-                lidScaleY
-            );
+            this.drawPart('eyelid_lower' + suffix, px, py - closed * 2);
+            this.drawPart('eyelid_upper' + suffix, px, py + lidDrop, 0, 0.22 + 0.78 * open);
         }
 
         render() {
-            if (!this.ready || !this.manifest) return;
+            if (!this.ready) return;
             const ctx = this.ctx;
-            const w = this.canvas.width;
-            const h = this.canvas.height;
-            const baseSize = this.manifest.baseSize;
-            const scale = w / baseSize;
-
-            // まばたき時は瞬発力が出るよう直接 blinkState も考慮
+            const baseSize = META.baseSize;
+            const scale = this.canvas.width / baseSize;
             const open = Math.min(this.eyeOpenness.value, 1.0 - this.blinkState * 0.95);
-            const closedness = Math.max(0, Math.min(1, 1.0 - open));
+            const closed = Math.max(0, Math.min(1, 1.0 - open));
 
             ctx.save();
-            ctx.clearRect(0, 0, w, h);
             ctx.scale(scale, scale);
-
-            // 元絵と同じ白背景
             ctx.fillStyle = '#FFFFFF';
             ctx.fillRect(0, 0, baseSize, baseSize);
 
-            // クリック時のわずかな弾み
             const bs = Math.max(0.92, Math.min(1.08, this.bounceScale.value));
-            const sx = 1 + (1 - bs) * 0.4;
-            const sy = bs;
             ctx.translate(baseSize * 0.5, baseSize * 0.96);
-            ctx.scale(sx, sy);
+            ctx.scale(1 + (1 - bs) * 0.4, bs);
             ctx.translate(-baseSize * 0.5, -baseSize * 0.96);
 
-            // 1. 体（呼吸でわずかに上下）
             const bodyBreathY = Math.sin(this.time * 2.0 - 0.5) * 1.5 * (this.reducedMotion ? 0.2 : 1);
             this.drawPart('body', 0, bodyBreathY);
 
-            // 2. 頭グループ
-            const hp = this.manifest.headPivot;
+            const hp = META.headPivot;
             ctx.save();
             ctx.translate(hp.x + this.headX.value, hp.y + this.headY.value);
             ctx.rotate((this.headAngle.value * Math.PI) / 180);
             ctx.translate(-hp.x, -hp.y);
 
-            // 猫耳
             this.drawPart('ear_left', 0, 0, this.earL.value);
             this.drawPart('ear_right', 0, 0, this.earR.value);
-
-            // 頭ベース
             this.drawPart('head_base');
 
-            // 顔の控えめな視差
             const px = this.gazeX.value * 4.2;
             const py = this.gazeY.value * 2.8;
 
@@ -430,12 +386,10 @@
             this.drawPart('cheek_l', px * 0.85, py * 0.85);
             this.drawPart('cheek_r', px * 0.85, py * 0.85);
 
-            // 左右の目（元絵の黒線パーツのみ）
             this.drawEyeUnit('left', open, px, py);
             this.drawEyeUnit('right', open, px, py);
 
-            // 眉・鼻・口（常に元絵パーツのまま）
-            const browDrop = closedness * 3.0;
+            const browDrop = closed * 3.0;
             this.drawPart('brow_l', px * 0.95, py * 0.9 + browDrop);
             this.drawPart('brow_r', px * 0.95, py * 0.9 + browDrop);
             this.drawPart('nose', px * 1.05, py * 0.95);
@@ -450,11 +404,7 @@
         const canvas = document.getElementById('avatar-canvas');
         const stageEl = document.getElementById('avatar-stage');
         if (!canvas || !stageEl) return null;
-
-        const ctrl = new LiveAvatarController({
-            canvas,
-            stageEl,
-        });
+        const ctrl = new LiveAvatarController(canvas, stageEl);
         window.__liveAvatar = ctrl;
         ctrl.init();
         return ctrl;
