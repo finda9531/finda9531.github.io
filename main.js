@@ -63,25 +63,11 @@ function initObserver() {
 }
 
 /* =========================================
-   画像切り替え（高画質版の読み込み制御）
+   動くアイコンの初期化
    ========================================= */
 function initAvatarLoader() {
-    const avatar = document.getElementById('avatar');
-    if (!avatar) return;
-
-    const highResSrc = "IMG_0029.png"; 
-    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    let shouldUseHighRes = true;
-
-    if (connection) {
-        if (connection.saveData || 
-           (connection.effectiveType && ['slow-2g', '2g', '3g'].includes(connection.effectiveType))) {
-            shouldUseHighRes = false;
-        }
-    }
-    
-    if (shouldUseHighRes) {
-        avatar.src = highResSrc;
+    if (typeof window.initLiveAvatar === 'function') {
+        window.initLiveAvatar();
     }
 }
 

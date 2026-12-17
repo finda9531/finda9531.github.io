@@ -24,7 +24,12 @@
         
         <section class="snap-section">
             <div class="card text-center reveal-target" style="max-width: 400px; width: 100%;">
-                <img src="image_0.png" id="avatar" alt="Icon" class="avatar">
+                <div class="avatar-widget">
+                    <div id="avatar-stage" class="avatar-stage">
+                        <img src="image_0.png" id="avatar" alt="Icon" class="avatar avatar-fallback">
+                        <canvas id="avatar-canvas" class="avatar-canvas" aria-label="動くキャラクターアイコン"></canvas>
+                    </div>
+                </div>
                 <h1>finda</h1>
                 
                 <div class="location-info">
@@ -71,6 +76,7 @@
     </div>
 
     <script src="releases.js"></script>
+    <script src="avatar-live.js"></script>
     <script src="main.js"></script>
 </body>
 </html>
