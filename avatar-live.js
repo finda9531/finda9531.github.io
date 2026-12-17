@@ -83,6 +83,8 @@
             this.autoSleepTimeoutMs = 15000;
             this.lastInteractionAt = performance.now();
             this.isSleeping = false;
+            this.sleepDuration = 0;
+            this.sleepEarDroop = new Spring(0, 35, 11);
             this.eyeOpenness = new Spring(1, 180, 22);
 
             this.pointerTargetX = 0;
@@ -210,11 +212,12 @@
 
         wakeUp() {
             this.lastInteractionAt = performance.now();
+            this.sleepDuration = 0;
             if (this.isSleeping) {
                 this.isSleeping = false;
                 this.bounceScale.impulse(-0.9);
-                this.earL.impulse(-45);
-                this.earR.impulse(45);
+                this.earL.impulse(55);
+                this.earR.impulse(-55);
             }
         }
 
@@ -438,11 +441,21 @@
             }
 
             if (this.isSleeping) {
+                this.sleepDuration += dt;
                 gx *= 0.15;
                 gy = 0.35;
                 ang = (Math.sin(this.time * 1.25) * 2.4 + 2.8) * ms;
                 hy += (4.5 + Math.max(0, Math.sin(this.time * 0.6)) * 4.0) * ms;
+            } else {
+                this.sleepDuration = 0;
             }
+
+            // うたたね継続（約15秒）に応じて徐々に耳が垂れる
+            const sleepT = Math.min(1, this.sleepDuration / 15);
+            const sleepDepth = this.isSleeping ? (sleepT * sleepT * (3 - 2 * sleepT)) : 0;
+            this.sleepEarDroop.target = sleepDepth;
+            this.sleepEarDroop.step(dt);
+            const droop = Math.max(0, Math.min(1.1, this.sleepEarDroop.value));
 
             this.gazeX.target = gx;
             this.gazeY.target = gy;
@@ -458,9 +471,10 @@
                 }
             }
             const earFollow = -this.headAngle.velocity * 0.15;
-            // 怒り時は猫耳を外側へ寝かせる（イカ耳）
-            this.earL.target = earFollow - anger * 20;
-            this.earR.target = earFollow + anger * 20;
+            const earSleepSway = Math.sin(this.time * 1.1) * 2.5 * droop * ms;
+            // 怒り時はイカ耳、うたたね継続時は徐々に外・下へ垂れる
+            this.earL.target = earFollow - anger * 20 - droop * 34 + earSleepSway;
+            this.earR.target = earFollow + anger * 20 + droop * 34 - earSleepSway;
 
             this.nextBlinkIn -= dt;
             if (this.nextBlinkIn <= 0) {
@@ -824,8 +838,9 @@
             ctx.rotate(this.headAngle.value * DEG2RAD);
             ctx.translate(-hp.x, -hp.y);
 
-            this.drawPart('ear_left', 0, 0, this.earL.value);
-            this.drawPart('ear_right', 0, 0, this.earR.value);
+            const droop = Math.max(0, Math.min(1.1, this.sleepEarDroop.value));
+            this.drawPart('ear_left', -droop * 8, droop * 18, this.earL.value, 1 - droop * 0.22);
+            this.drawPart('ear_right', droop * 8, droop * 18, this.earR.value, 1 - droop * 0.22);
             this.drawPart('head_base');
 
             const px = this.gazeX.value * 4.2;
