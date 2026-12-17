@@ -663,7 +663,7 @@
             ctx.restore();
         }
 
-        // 首元のレッドストーンダスト・ループタイ（V字首紐・垂れ紐2本・剣先チップ・通電粒子）を描画
+        // 首元のレッドストーンダスト・ループタイ（V字首紐・画像外で繋がる4本線リボン・通電粒子）を描画
         drawBoloTie(bodyBreathY) {
             const clasp = META.parts.bolo_clasp;
             const cx = clasp.px + this.tieSwing.value * 0.45;
@@ -687,56 +687,63 @@
             ctx.quadraticCurveTo(neckRX - 10, cy - 42, cx + 7, cy - 4);
             ctx.stroke();
 
-            // 2. 留め具から下へ垂れる2本の紐＋細長い剣先チップ
-            const swL = this.tieSwing.value * 1.35;
+            // 2. 留め具から下へ伸びて画像の外で繋がる4本線のリボンループ（左右各2本）
+            const swL = this.tieSwing.value * 1.25;
             const swR = this.tieSwing.value * 1.15;
-            const cords = [
-                {
-                    sx: cx - 8,
-                    sy: cy + 12,
-                    ex: cx - 28 + swL,
-                    ey: cy + 114,
-                    cpx: cx - 18 + swL * 0.45,
-                    cpy: cy + 62
-                },
-                {
-                    sx: cx + 8,
-                    sy: cy + 12,
-                    ex: cx + 26 + swR,
-                    ey: cy + 126,
-                    cpx: cx + 16 + swR * 0.45,
-                    cpy: cy + 68
-                }
-            ];
 
-            for (let i = 0; i < cords.length; i++) {
-                const c = cords[i];
-                ctx.lineWidth = 7.5;
-                ctx.strokeStyle = '#1e1e1e';
-                ctx.beginPath();
-                ctx.moveTo(c.sx, c.sy);
-                ctx.quadraticCurveTo(c.cpx, c.cpy, c.ex, c.ey);
-                ctx.stroke();
+            // 左リボン（外線＋内線）
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#1e1e1e';
+            ctx.lineWidth = 7.5;
+            ctx.beginPath();
+            ctx.moveTo(cx - 10, cy + 8);
+            ctx.bezierCurveTo(
+                cx - 88 + swL * 0.45, cy + 62,
+                cx - 130 + swL * 0.9, cy + 148,
+                cx - 144 + swL * 1.1, cy + 245
+            );
+            ctx.quadraticCurveTo(cx - 92 + swL * 1.1, cy + 275, cx - 38 + swL * 1.05, cy + 245);
+            ctx.bezierCurveTo(
+                cx - 32 + swL * 0.85, cy + 162,
+                cx - 22 + swL * 0.4, cy + 84,
+                cx - 6, cy + 16
+            );
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
 
-                // 紐の傾きに沿った細長い剣先金具チップ
-                const tipAngle = Math.atan2(c.ey - c.cpy, c.ex - c.cpx) - Math.PI * 0.5;
-                ctx.save();
-                ctx.translate(c.ex, c.ey);
-                ctx.rotate(tipAngle);
-                ctx.fillStyle = '#ffffff';
-                ctx.strokeStyle = '#1e1e1e';
-                ctx.lineWidth = 5;
-                ctx.beginPath();
-                ctx.moveTo(-4.5, -2);
-                ctx.lineTo(4.5, -2);
-                ctx.lineTo(3.5, 17);
-                ctx.lineTo(0, 24);
-                ctx.lineTo(-3.5, 17);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-                ctx.restore();
-            }
+            // 左リボン根元の折り目シワ線
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            ctx.moveTo(cx - 14, cy + 24);
+            ctx.quadraticCurveTo(cx - 34 + swL * 0.2, cy + 48, cx - 44 + swL * 0.35, cy + 72);
+            ctx.stroke();
+
+            // 右リボン（内線＋外線）
+            ctx.lineWidth = 7.5;
+            ctx.beginPath();
+            ctx.moveTo(cx + 6, cy + 16);
+            ctx.bezierCurveTo(
+                cx + 22 + swR * 0.4, cy + 84,
+                cx + 32 + swR * 0.85, cy + 162,
+                cx + 38 + swR * 1.05, cy + 245
+            );
+            ctx.quadraticCurveTo(cx + 92 + swR * 1.1, cy + 275, cx + 144 + swR * 1.1, cy + 245);
+            ctx.bezierCurveTo(
+                cx + 130 + swR * 0.9, cy + 148,
+                cx + 88 + swR * 0.45, cy + 62,
+                cx + 10, cy + 8
+            );
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 右リボン根元の折り目シワ線
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            ctx.moveTo(cx + 14, cy + 24);
+            ctx.quadraticCurveTo(cx + 34 + swR * 0.2, cy + 48, cx + 44 + swR * 0.35, cy + 72);
+            ctx.stroke();
 
             // 3. 通電グロー（クリック・怒り・発砲時）
             const glow = Math.max(0, Math.min(1, this.redstoneGlow.value));
