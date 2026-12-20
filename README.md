@@ -1,1 +1,1 @@
-## (じこしょうかい)[finda9531.github.io]
+## [じこしょうかい](finda9531.github.io)
