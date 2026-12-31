@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>謹賀新年 2027 | 年賀状</title>
+  <meta name="description" content="2027年（令和九年）の年賀状です。">
+  <meta name="theme-color" content="#faf8f3">
+
+  <!-- OGP / SNSシェア設定（無加工の元画像を使用） -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="謹賀新年 2027 | 年賀状">
+  <meta property="og:description" content="2027年（令和九年）の年賀状です。年が明けるまで待ってください。">
+  <meta property="og:url" content="https://finda9531.github.io/nenga2027/">
+  <meta property="og:image" content="https://finda9531.github.io/nenga2027/assets/nenga-image.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="謹賀新年 2027 | 年賀状">
+  <meta name="twitter:description" content="2027年（令和九年）の年賀状です。年が明けるまで待ってください。">
+  <meta name="twitter:image" content="https://finda9531.github.io/nenga2027/assets/nenga-image.png">
+
+  <link rel="icon" type="image/png" href="assets/nenga-image.png">
+  <link rel="apple-touch-icon" href="assets/nenga-image.png">
+
+  <!-- 和文フォント -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600;700&family=Yuji+Syuku&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 演出用キャンバス（タップ・長押し・スワイプ・ランダム演出） -->
+  <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- 1. 入口画面（初期表示） -->
+  <section id="intro-screen" class="screen interactive-screen" aria-live="polite">
+    <div class="panel-inner">
+      <p class="eyebrow">2027 · 令和九年</p>
+      <h1 class="intro-title">年賀状</h1>
+      <p id="intro-message" class="intro-message">年が明けるまで待ってください</p>
+      <button type="button" id="btn-view" class="btn-primary">年賀状を見る</button>
+    </div>
+  </section>
+
+  <!-- 2. 未解禁・待機画面（「年賀状を見る」押下後に表示） -->
+  <section id="gate-screen" class="screen interactive-screen hidden" aria-hidden="true" aria-live="polite">
+    <div class="panel-inner">
+      <p class="eyebrow">2027 · 令和九年</p>
+      <h2 id="gate-title" class="gate-title">まだ年は明けていません</h2>
+
+      <div class="countdown-block">
+        <p id="countdown" class="countdown">--:--:--</p>
+        <p id="countdown-note" class="countdown-note">2027年1月1日 0:00 (JST) まで</p>
+      </div>
+
+      <button type="button" id="btn-open" class="btn-primary hidden" disabled>年賀状を開く</button>
+
+      <button type="button" id="btn-gate-back" class="btn-ghost">戻る</button>
+    </div>
+  </section>
+
+  <!-- 3. 年賀状本体画面（2027年JST到達後のみ表示・ボタンなしの純粋な年賀状） -->
+  <main id="card-screen" class="screen card-screen hidden" aria-hidden="true">
+    <article class="card-inner">
+      <div class="title-row">
+        <h2 class="kinko-title" aria-label="謹賀新年">
+          <span class="kinko-char" style="--delay: 0.12s">謹</span>
+          <span class="kinko-char" style="--delay: 0.34s">賀</span>
+          <span class="kinko-char" style="--delay: 0.56s">新</span>
+          <span class="kinko-char" style="--delay: 0.78s">年</span>
+        </h2>
+        <span class="hanko" aria-hidden="true">二〇二七</span>
+      </div>
+
+      <!-- ユーザーがアップロードした画像を一切加工せずそのまま表示 -->
+      <figure class="art-frame">
+        <img src="assets/nenga-image.png" alt="年賀状イラスト" width="360" height="360" class="nenga-art" draggable="false">
+      </figure>
+
+      <div class="greeting">
+        <p class="greeting-lead">あけましておめでとうございます</p>
+        <p class="greeting-body">本年もよろしくお願いいたします</p>
+        <p class="greeting-date">2027年 元旦</p>
+      </div>
+    </article>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
