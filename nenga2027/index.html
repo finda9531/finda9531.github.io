@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600;700&family=Yuji+Syuku&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=20270101">
+  <link rel="stylesheet" href="style.css?v=20270102">
 </head>
 <body>
   <!-- 通常画面用演出キャンバス（ひび割れ・破砕片もここで描画） -->
@@ -84,150 +84,429 @@
     </article>
   </main>
 
-  <!-- 4. 隠しイースターエッグ：夜の境内スクロール体験 -->
+  <!-- 4. 隠しイースターエッグ：夜の境内スクロール体験（高精細リッチSVG調） -->
   <section id="shrine-screen" class="shrine-screen hidden" aria-hidden="true" aria-label="夜の境内">
     <div class="shrine-sticky">
-      <!-- 夜空・三日月・星・遠景シルエット -->
+      <!-- 夜空・月暈付き三日月・3層杉木立の鎮守の森・冬の夜霧 -->
       <div class="shrine-sky" aria-hidden="true">
         <div id="shrine-stars" class="shrine-stars"></div>
-        <svg id="shrine-moon" class="shrine-moon" viewBox="0 0 120 120" fill="none">
-          <circle cx="60" cy="60" r="46" fill="rgba(238,242,255,0.06)"/>
-          <path d="M68 20a38 38 0 1 0 32 58 30 30 0 1 1-32-58Z" fill="#eef2ff"/>
+
+        <!-- 立体陰影と二重月暈を持つ三日月 -->
+        <svg id="shrine-moon" class="shrine-moon" viewBox="0 0 180 180" fill="none">
+          <defs>
+            <radialGradient id="moonHaloOuter" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#e8eeff" stop-opacity="0.28"/>
+              <stop offset="42%" stop-color="#a8b9e8" stop-opacity="0.1"/>
+              <stop offset="100%" stop-color="#0d152a" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="moonBodyGrad" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#fffdf5"/>
+              <stop offset="65%" stop-color="#e6ecf9"/>
+              <stop offset="100%" stop-color="#b9c6e4"/>
+            </radialGradient>
+            <mask id="crescentMask">
+              <circle cx="90" cy="90" r="34" fill="#fff"/>
+              <circle cx="106" cy="78" r="29" fill="#000"/>
+            </mask>
+          </defs>
+          <circle cx="90" cy="90" r="88" fill="url(#moonHaloOuter)"/>
+          <circle cx="90" cy="90" r="50" fill="rgba(225,235,255,0.09)"/>
+          <g mask="url(#crescentMask)">
+            <circle cx="90" cy="90" r="34" fill="url(#moonBodyGrad)"/>
+            <!-- うっすらとしたクレーター陰影 -->
+            <circle cx="72" cy="84" r="6" fill="rgba(120,136,170,0.18)"/>
+            <circle cx="78" cy="108" r="4.5" fill="rgba(120,136,170,0.16)"/>
+            <circle cx="66" cy="99" r="3" fill="rgba(120,136,170,0.14)"/>
+          </g>
         </svg>
-        <!-- 遠くの木立と山のフラットシルエット -->
-        <svg class="shrine-hills" viewBox="0 0 1440 240" preserveAspectRatio="none">
-          <path d="M0 175 L140 120 L270 158 L410 102 L560 150 L720 128 L880 152 L1040 96 L1190 146 L1320 112 L1440 165 L1440 240 L0 240 Z" fill="#0d1428"/>
-          <path d="M0 198 Q180 162 360 190 T720 184 T1080 192 T1440 178 L1440 240 L0 240 Z" fill="#090f1f"/>
-        </svg>
+
+        <!-- 鎮守の森（杉木立の3層シルエット＋空気遠近） -->
+        <div id="forest-container" class="forest-container"></div>
+        <!-- 冬の夜霧（ミストグラデーション） -->
+        <div class="shrine-mist"></div>
       </div>
 
-      <!-- 幾何学的な参道パースレイヤー -->
+      <!-- 立体的な御影石の石畳参道と両脇の玉砂利 -->
       <div class="shrine-ground" aria-hidden="true">
         <svg class="approach-svg" viewBox="0 0 1000 420" preserveAspectRatio="none">
           <defs>
-            <linearGradient id="pathGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#17223e" stop-opacity="0.1"/>
-              <stop offset="100%" stop-color="#1f2a44" stop-opacity="0.95"/>
+            <linearGradient id="gravelGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0b1020"/>
+              <stop offset="50%" stop-color="#101729"/>
+              <stop offset="100%" stop-color="#0b101d"/>
+            </linearGradient>
+            <linearGradient id="granitePathGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e273a" stop-opacity="0.35"/>
+              <stop offset="35%" stop-color="#2a3347" stop-opacity="0.92"/>
+              <stop offset="100%" stop-color="#1b2232" stop-opacity="1"/>
+            </linearGradient>
+            <linearGradient id="curbLeftGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#141a29"/>
+              <stop offset="50%" stop-color="#3a4357"/>
+              <stop offset="100%" stop-color="#1e2638"/>
+            </linearGradient>
+            <linearGradient id="warmReflectGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#ff9f43" stop-opacity="0"/>
+              <stop offset="45%" stop-color="#ff9f43" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#ff6b35" stop-opacity="0.06"/>
             </linearGradient>
           </defs>
-          <!-- 中央参道の台形面 -->
-          <polygon points="484,0 516,0 920,420 80,420" fill="url(#pathGrad)"/>
-          <!-- 放射状のパースライン -->
-          <g stroke="rgba(238,242,255,0.16)" stroke-width="1.2">
-            <line x1="484" y1="0" x2="80" y2="420"/>
-            <line x1="494" y1="0" x2="290" y2="420"/>
-            <line x1="500" y1="0" x2="500" y2="420" stroke-dasharray="6 10" stroke="rgba(255,209,102,0.14)"/>
-            <line x1="506" y1="0" x2="710" y2="420"/>
-            <line x1="516" y1="0" x2="920" y2="420"/>
+          <!-- 両脇の玉砂利地面 -->
+          <rect x="0" y="0" width="1000" height="420" fill="url(#gravelGrad)"/>
+          <!-- 中央御影石の敷石面 -->
+          <polygon points="482,0 518,0 918,420 82,420" fill="url(#granitePathGrad)"/>
+          <!-- 縁石の立体 -->
+          <polygon points="476,0 482,0 82,420 64,420" fill="url(#curbLeftGrad)"/>
+          <polygon points="518,0 524,0 936,420 918,420" fill="url(#curbLeftGrad)"/>
+          <!-- 縦の目地ライン -->
+          <g stroke="rgba(12,16,28,0.65)" stroke-width="1.8">
+            <line x1="491" y1="0" x2="286" y2="420"/>
+            <line x1="500" y1="0" x2="500" y2="420"/>
+            <line x1="509" y1="0" x2="714" y2="420"/>
           </g>
+          <g stroke="rgba(220,230,255,0.1)" stroke-width="1">
+            <line x1="492" y1="0" x2="290" y2="420"/>
+            <line x1="501" y1="0" x2="504" y2="420"/>
+            <line x1="510" y1="0" x2="718" y2="420"/>
+          </g>
+          <!-- 焚火・灯籠の暖色照り返し -->
+          <polygon points="482,0 518,0 918,420 82,420" fill="url(#warmReflectGrad)"/>
         </svg>
         <div id="stone-steps" class="stone-steps"></div>
       </div>
 
       <!-- 焚火エリアの温かいアンビエントグロー -->
       <div id="bonfire-glow" class="bonfire-glow" aria-hidden="true"></div>
+      <!-- 拝殿エリアの暖色照り返しグロー -->
+      <div id="haiden-glow" class="haiden-glow" aria-hidden="true"></div>
 
-      <!-- 奥行きステージ（拝殿・鳥居6基・灯籠ペア・焚火） -->
+      <!-- 奥行きステージ（拝殿＋左右かがり火・鳥居6基・灯籠・大焚火） -->
       <div id="shrine-world" class="shrine-world">
-        <!-- 拝殿（クライマックス） -->
+        <!-- 拝殿（本格ディテール・大注連縄・紙垂・紅白提灯・左右かがり火） -->
         <div id="haiden" class="haiden-layer">
-          <svg id="haiden-svg" class="haiden-svg" viewBox="0 0 640 420" fill="none" aria-label="拝殿">
-            <!-- 基壇・石段 -->
-            <rect x="64" y="346" width="512" height="18" fill="#1e273e"/>
-            <rect x="82" y="364" width="476" height="14" fill="#172035"/>
-            <rect x="236" y="364" width="168" height="36" fill="#232d47"/>
-            <line x1="236" y1="376" x2="404" y2="376" stroke="#313d5c" stroke-width="2"/>
-            <line x1="236" y1="388" x2="404" y2="388" stroke="#313d5c" stroke-width="2"/>
+          <div class="haiden-stage-row">
+            <!-- 拝殿前 左かがり火 -->
+            <div class="kagaribi kagaribi-left" aria-hidden="true">
+              <svg viewBox="0 0 110 175" fill="none">
+                <defs>
+                  <radialGradient id="kagGlowL" cx="50%" cy="46%" r="50%">
+                    <stop offset="0%" stop-color="#ffd166" stop-opacity="0.58"/>
+                    <stop offset="48%" stop-color="#ff7a2f" stop-opacity="0.22"/>
+                    <stop offset="100%" stop-color="#ff5511" stop-opacity="0"/>
+                  </radialGradient>
+                  <linearGradient id="kagIronL" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#141820"/>
+                    <stop offset="45%" stop-color="#3c4352"/>
+                    <stop offset="100%" stop-color="#12151c"/>
+                  </linearGradient>
+                  <linearGradient id="kagFlameOutL" x1="0" y1="1" x2="0" y2="0">
+                    <stop offset="0%" stop-color="#c92e12"/>
+                    <stop offset="55%" stop-color="#ff6b22"/>
+                    <stop offset="100%" stop-color="#ffaa33" stop-opacity="0.85"/>
+                  </linearGradient>
+                  <linearGradient id="kagFlameCoreL" x1="0" y1="1" x2="0" y2="0">
+                    <stop offset="0%" stop-color="#ffaa22"/>
+                    <stop offset="65%" stop-color="#ffe57f"/>
+                    <stop offset="100%" stop-color="#fff8d6"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="55" cy="70" r="54" fill="url(#kagGlowL)"/>
+                <!-- 炎 -->
+                <g class="flame-outer kag-flame">
+                  <path d="M55 24 C68 48 77 66 71 84 C66 96 44 96 39 84 C33 66 43 48 55 24 Z" fill="url(#kagFlameOutL)"/>
+                </g>
+                <g class="flame-core kag-flame-inner">
+                  <path d="M55 46 C63 62 67 74 63 85 C59 92 51 92 47 85 C43 74 47 62 55 46 Z" fill="url(#kagFlameCoreL)"/>
+                </g>
+                <!-- 鉄籠・火皿 -->
+                <path d="M30 82 L80 82 L73 102 L37 102 Z" fill="url(#kagIronL)" stroke="#0d1016" stroke-width="1.5"/>
+                <g stroke="#2a2f3b" stroke-width="2.5">
+                  <line x1="36" y1="74" x2="36" y2="96"/>
+                  <line x1="48" y1="73" x2="48" y2="98"/>
+                  <line x1="62" y1="73" x2="62" y2="98"/>
+                  <line x1="74" y1="74" x2="74" y2="96"/>
+                </g>
+                <path d="M32 76 Q55 82 78 76" stroke="#1b1f29" stroke-width="3" fill="none"/>
+                <!-- 三脚鉄支柱 -->
+                <g stroke="url(#kagIronL)" stroke-width="5.5" stroke-linecap="round">
+                  <line x1="55" y1="100" x2="55" y2="164"/>
+                  <line x1="48" y1="100" x2="26" y2="166"/>
+                  <line x1="62" y1="100" x2="84" y2="166"/>
+                </g>
+                <ellipse cx="55" cy="166" rx="34" ry="6" fill="rgba(255,130,50,0.2)"/>
+              </svg>
+            </div>
 
-            <!-- 柱・壁面 -->
-            <rect x="114" y="196" width="412" height="150" fill="#131a2d"/>
-            <rect x="150" y="210" width="340" height="136" fill="#0d1322"/>
-            <!-- 拝殿奥の温かな灯り（障子格子） -->
-            <rect x="242" y="226" width="156" height="114" fill="#ffb86b" fill-opacity="0.22"/>
-            <g stroke="#2a3044" stroke-width="3">
-              <line x1="281" y1="226" x2="281" y2="340"/>
-              <line x1="320" y1="226" x2="320" y2="340"/>
-              <line x1="359" y1="226" x2="359" y2="340"/>
-              <line x1="242" y1="264" x2="398" y2="264"/>
-              <line x1="242" y1="302" x2="398" y2="302"/>
-            </g>
-            <!-- 朱色の柱 -->
-            <g fill="#c9352b">
-              <rect x="112" y="196" width="18" height="150"/>
-              <rect x="220" y="196" width="18" height="150"/>
-              <rect x="402" y="196" width="18" height="150"/>
-              <rect x="510" y="196" width="18" height="150"/>
-            </g>
-            <!-- 高欄（手すり） -->
-            <rect x="92" y="314" width="136" height="8" rx="2" fill="#a8231c"/>
-            <rect x="412" y="314" width="136" height="8" rx="2" fill="#a8231c"/>
-            <rect x="92" y="330" width="136" height="6" rx="2" fill="#881d17"/>
-            <rect x="412" y="330" width="136" height="6" rx="2" fill="#881d17"/>
+            <!-- 本格ディテール拝殿（大注連縄付き） -->
+            <svg id="haiden-svg" class="haiden-svg" viewBox="0 0 680 440" fill="none" aria-label="拝殿">
+              <defs>
+                <linearGradient id="roofTopGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#2a3650"/>
+                  <stop offset="45%" stop-color="#1c2539"/>
+                  <stop offset="100%" stop-color="#101726"/>
+                </linearGradient>
+                <linearGradient id="roofRidgeGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f7da83"/>
+                  <stop offset="50%" stop-color="#cf9b32"/>
+                  <stop offset="100%" stop-color="#7c5918"/>
+                </linearGradient>
+                <linearGradient id="pillarRedGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#7c1612"/>
+                  <stop offset="30%" stop-color="#cf362b"/>
+                  <stop offset="55%" stop-color="#e34d40"/>
+                  <stop offset="100%" stop-color="#69120e"/>
+                </linearGradient>
+                <linearGradient id="innerLightGrad" x1="50%" y1="10%" x2="50%" y2="100%">
+                  <stop offset="0%" stop-color="#ffd585" stop-opacity="0.72"/>
+                  <stop offset="48%" stop-color="#ff9f43" stop-opacity="0.38"/>
+                  <stop offset="100%" stop-color="#4d2614" stop-opacity="0.3"/>
+                </linearGradient>
+                <linearGradient id="stoneBaseGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#3c4760"/>
+                  <stop offset="45%" stop-color="#263044"/>
+                  <stop offset="100%" stop-color="#141a28"/>
+                </linearGradient>
+                <linearGradient id="ropeGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#edd18d"/>
+                  <stop offset="42%" stop-color="#caa358"/>
+                  <stop offset="100%" stop-color="#755623"/>
+                </linearGradient>
+                <linearGradient id="woodBoxGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#6e4d3a"/>
+                  <stop offset="50%" stop-color="#452f23"/>
+                  <stop offset="100%" stop-color="#271a13"/>
+                </linearGradient>
+                <radialGradient id="lanternGlowL" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fff2c2"/>
+                  <stop offset="52%" stop-color="#ff9f43"/>
+                  <stop offset="100%" stop-color="#c93328"/>
+                </radialGradient>
+                <radialGradient id="bellGoldGrad" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#fff3b5"/>
+                  <stop offset="55%" stop-color="#d9a438"/>
+                  <stop offset="100%" stop-color="#7e5912"/>
+                </radialGradient>
+                <filter id="haidenSoftGlow" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="8" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+              </defs>
 
-            <!-- 入母屋屋根（モダンフラット構成） -->
-            <path d="M56 196 L160 112 L480 112 L584 196 Z" fill="#182238"/>
-            <path d="M36 196 Q320 222 604 196 L584 186 Q320 208 56 186 Z" fill="#24314f"/>
-            <!-- 大棟と千木・鰹木 -->
-            <rect x="150" y="102" width="340" height="14" rx="4" fill="#d9a93d"/>
-            <g stroke="#d9a93d" stroke-width="6" stroke-linecap="round">
-              <line x1="176" y1="108" x2="146" y2="66"/>
-              <line x1="158" y1="108" x2="190" y2="66"/>
-              <line x1="464" y1="108" x2="494" y2="66"/>
-              <line x1="482" y1="108" x2="450" y2="66"/>
-            </g>
-            <g fill="#f0c869">
-              <rect x="238" y="92" width="22" height="12" rx="4"/>
-              <rect x="282" y="92" width="22" height="12" rx="4"/>
-              <rect x="336" y="92" width="22" height="12" rx="4"/>
-              <rect x="380" y="92" width="22" height="12" rx="4"/>
-            </g>
+              <!-- 地面への落ち影 -->
+              <ellipse cx="340" cy="404" rx="284" ry="18" fill="rgba(0,0,0,0.48)"/>
 
-            <!-- 注連縄（しめなわ） -->
-            <path d="M238 214 Q320 238 402 214" stroke="#e4c27a" stroke-width="11" stroke-linecap="round"/>
-            <path d="M238 214 Q320 238 402 214" stroke="#c59b38" stroke-width="3" stroke-dasharray="10 8" stroke-linecap="round"/>
+              <!-- 基壇・石垣・立体石段 -->
+              <rect x="64" y="352" width="552" height="20" rx="2" fill="url(#stoneBaseGrad)"/>
+              <rect x="78" y="372" width="524" height="16" fill="#171f31"/>
+              <!-- 石段の正面立体 -->
+              <rect x="242" y="370" width="196" height="42" fill="#232c42"/>
+              <rect x="242" y="370" width="196" height="6" fill="#3a4560"/>
+              <rect x="242" y="383" width="196" height="5" fill="#323d56"/>
+              <rect x="242" y="396" width="196" height="5" fill="#2b354b"/>
+              <!-- 石段袖石 -->
+              <polygon points="228,368 242,368 242,412 224,412" fill="#2d374e"/>
+              <polygon points="438,368 452,368 456,412 438,412" fill="#242c40"/>
 
-            <!-- 紙垂（しで） -->
-            <g class="shide-group">
-              <polygon points="274,224 282,224 278,236 286,236 279,254 272,240 278,240" fill="#eef2ff"/>
-              <polygon points="358,224 366,224 362,236 370,236 363,254 356,240 362,240" fill="#eef2ff"/>
-            </g>
+              <!-- 本殿壁面・木部 -->
+              <rect x="108" y="200" width="464" height="152" fill="#121828"/>
+              <rect x="138" y="210" width="404" height="142" fill="#0d1220"/>
 
-            <!-- 鈴緒・鈴 -->
-            <g class="suzu-group">
-              <line x1="320" y1="224" x2="320" y2="296" stroke="#d9382e" stroke-width="8" stroke-linecap="round"/>
-              <line x1="320" y1="224" x2="320" y2="296" stroke="#eef2ff" stroke-width="2" stroke-dasharray="8 8"/>
-              <circle cx="320" cy="232" r="10" fill="#ffd166" stroke="#c59b38" stroke-width="2"/>
-            </g>
+              <!-- 内陣から漏れる温かな障子格子 -->
+              <rect x="238" y="222" width="204" height="128" fill="url(#innerLightGrad)"/>
+              <g stroke="#292226" stroke-width="3.2">
+                <line x1="272" y1="222" x2="272" y2="350"/>
+                <line x1="306" y1="222" x2="306" y2="350"/>
+                <line x1="340" y1="222" x2="340" y2="350"/>
+                <line x1="374" y1="222" x2="374" y2="350"/>
+                <line x1="408" y1="222" x2="408" y2="350"/>
+                <line x1="238" y1="254" x2="442" y2="254"/>
+                <line x1="238" y1="286" x2="442" y2="286"/>
+                <line x1="238" y1="318" x2="442" y2="318"/>
+              </g>
 
-            <!-- 左右の紅白提灯 -->
-            <g class="lantern-swing lantern-left">
-              <line x1="176" y1="202" x2="176" y2="220" stroke="#ffd166" stroke-width="2"/>
-              <rect x="160" y="220" width="32" height="44" rx="14" fill="#ff9f43"/>
-              <rect x="160" y="220" width="32" height="12" rx="6" fill="#d9382e"/>
-              <rect x="160" y="252" width="32" height="12" rx="6" fill="#d9382e"/>
-              <line x1="164" y1="236" x2="188" y2="236" stroke="#d9382e" stroke-opacity="0.45" stroke-width="1.5"/>
-              <line x1="164" y1="248" x2="188" y2="248" stroke="#d9382e" stroke-opacity="0.45" stroke-width="1.5"/>
-            </g>
-            <g class="lantern-swing lantern-right">
-              <line x1="464" y1="202" x2="464" y2="220" stroke="#ffd166" stroke-width="2"/>
-              <rect x="448" y="220" width="32" height="44" rx="14" fill="#ff9f43"/>
-              <rect x="448" y="220" width="32" height="12" rx="6" fill="#d9382e"/>
-              <rect x="448" y="252" width="32" height="12" rx="6" fill="#d9382e"/>
-              <line x1="452" y1="236" x2="476" y2="236" stroke="#d9382e" stroke-opacity="0.45" stroke-width="1.5"/>
-              <line x1="452" y1="248" x2="476" y2="248" stroke="#d9382e" stroke-opacity="0.45" stroke-width="1.5"/>
-            </g>
+              <!-- 立体的な朱柱と組物 -->
+              <g>
+                <rect x="104" y="196" width="24" height="158" fill="url(#pillarRedGrad)"/>
+                <rect x="218" y="196" width="22" height="158" fill="url(#pillarRedGrad)"/>
+                <rect x="440" y="196" width="22" height="158" fill="url(#pillarRedGrad)"/>
+                <rect x="552" y="196" width="24" height="158" fill="url(#pillarRedGrad)"/>
+                <!-- 柱頭の金飾 -->
+                <rect x="102" y="200" width="28" height="8" rx="1" fill="url(#roofRidgeGrad)"/>
+                <rect x="216" y="200" width="26" height="8" rx="1" fill="url(#roofRidgeGrad)"/>
+                <rect x="438" y="200" width="26" height="8" rx="1" fill="url(#roofRidgeGrad)"/>
+                <rect x="550" y="200" width="28" height="8" rx="1" fill="url(#roofRidgeGrad)"/>
+                <!-- 梁（虹梁） -->
+                <rect x="96" y="208" width="488" height="11" fill="#8b1d17"/>
+              </g>
 
-            <!-- 賽銭箱 -->
-            <rect x="276" y="328" width="88" height="32" rx="2" fill="#2c2420"/>
-            <rect x="272" y="324" width="96" height="6" rx="2" fill="#6b5142"/>
-            <g stroke="#1b1512" stroke-width="3">
-              <line x1="292" y1="324" x2="292" y2="334"/>
-              <line x1="306" y1="324" x2="306" y2="334"/>
-              <line x1="320" y1="324" x2="320" y2="334"/>
-              <line x1="334" y1="324" x2="334" y2="334"/>
-              <line x1="348" y1="324" x2="348" y2="334"/>
-            </g>
-          </svg>
+              <!-- 左右の高欄（手すり・擬宝珠付き） -->
+              <g>
+                <rect x="80" y="316" width="144" height="9" rx="2" fill="#b42a21"/>
+                <rect x="456" y="316" width="144" height="9" rx="2" fill="#b42a21"/>
+                <rect x="80" y="334" width="144" height="7" rx="2" fill="#7c1914"/>
+                <rect x="456" y="334" width="144" height="7" rx="2" fill="#7c1914"/>
+                <!-- 擬宝珠（金） -->
+                <circle cx="84" cy="312" r="5" fill="url(#bellGoldGrad)"/>
+                <circle cx="220" cy="312" r="5" fill="url(#bellGoldGrad)"/>
+                <circle cx="460" cy="312" r="5" fill="url(#bellGoldGrad)"/>
+                <circle cx="596" cy="312" r="5" fill="url(#bellGoldGrad)"/>
+              </g>
+
+              <!-- 入母屋屋根（瓦陰影・軒裏垂木・破風） -->
+              <path d="M40 198 Q106 144 164 106 L516 106 Q574 144 640 198 Q340 226 40 198 Z" fill="url(#roofTopGrad)"/>
+              <!-- 瓦の縦筋 -->
+              <g stroke="rgba(220,232,255,0.09)" stroke-width="1.5">
+                <line x1="196" y1="108" x2="112" y2="198"/>
+                <line x1="232" y1="108" x2="168" y2="202"/>
+                <line x1="268" y1="108" x2="226" y2="206"/>
+                <line x1="304" y1="108" x2="284" y2="208"/>
+                <line x1="340" y1="108" x2="340" y2="210"/>
+                <line x1="376" y1="108" x2="396" y2="208"/>
+                <line x1="412" y1="108" x2="454" y2="206"/>
+                <line x1="448" y1="108" x2="512" y2="202"/>
+                <line x1="484" y1="108" x2="568" y2="198"/>
+              </g>
+              <!-- 軒先の反りと裏垂木 -->
+              <path d="M26 198 Q340 230 654 198 L636 186 Q340 214 44 186 Z" fill="#2c3a56"/>
+              <path d="M44 202 Q340 232 636 202" stroke="#d9a93d" stroke-width="1.8" stroke-opacity="0.55" fill="none"/>
+
+              <!-- 大棟・千木・鰹木（金属グラデーション） -->
+              <rect x="150" y="96" width="380" height="16" rx="4" fill="url(#roofRidgeGrad)"/>
+              <g stroke="url(#roofRidgeGrad)" stroke-width="7.5" stroke-linecap="round">
+                <line x1="184" y1="102" x2="148" y2="54"/>
+                <line x1="164" y1="102" x2="200" y2="54"/>
+                <line x1="496" y1="102" x2="532" y2="54"/>
+                <line x1="516" y1="102" x2="480" y2="54"/>
+              </g>
+              <g fill="url(#roofRidgeGrad)">
+                <rect x="242" y="84" width="26" height="14" rx="5"/>
+                <rect x="294" y="84" width="26" height="14" rx="5"/>
+                <rect x="360" y="84" width="26" height="14" rx="5"/>
+                <rect x="412" y="84" width="26" height="14" rx="5"/>
+              </g>
+
+              <!-- 扁額（額束） -->
+              <rect x="318" y="168" width="44" height="44" rx="3" fill="#141824" stroke="url(#roofRidgeGrad)" stroke-width="3"/>
+              <rect x="334" y="178" width="12" height="24" rx="1" fill="#e5be64" fill-opacity="0.82"/>
+
+              <!-- 立派な大注連縄（おおしめなわ：縒り目・立体陰影・房・紙垂5枚） -->
+              <g class="grand-shimenawa">
+                <!-- 縄の落ち影 -->
+                <path d="M214 218 Q340 264 466 218" stroke="rgba(0,0,0,0.45)" stroke-width="28" stroke-linecap="round" fill="none"/>
+                <!-- 縄の本体（中央が太い立体フォルム） -->
+                <path d="M212 214 Q340 258 468 214 Q340 232 212 214 Z" fill="url(#ropeGrad)"/>
+                <path d="M212 214 Q340 260 468 214" stroke="url(#ropeGrad)" stroke-width="22" stroke-linecap="round" fill="none"/>
+                <!-- 縒り目（ねじり編み模様） -->
+                <g stroke="rgba(96,68,24,0.62)" stroke-width="2.6" stroke-linecap="round">
+                  <line x1="234" y1="210" x2="228" y2="230"/>
+                  <line x1="258" y1="218" x2="250" y2="240"/>
+                  <line x1="284" y1="224" x2="276" y2="248"/>
+                  <line x1="312" y1="226" x2="306" y2="252"/>
+                  <line x1="340" y1="226" x2="336" y2="254"/>
+                  <line x1="368" y1="226" x2="366" y2="252"/>
+                  <line x1="396" y1="224" x2="394" y2="248"/>
+                  <line x1="422" y1="218" x2="424" y2="240"/>
+                  <line x1="446" y1="210" x2="450" y2="230"/>
+                </g>
+                <!-- ハイライト縒り筋 -->
+                <g stroke="rgba(255,240,190,0.42)" stroke-width="1.4" stroke-linecap="round">
+                  <line x1="242" y1="212" x2="237" y2="226"/>
+                  <line x1="268" y1="220" x2="262" y2="234"/>
+                  <line x1="296" y1="224" x2="291" y2="240"/>
+                  <line x1="324" y1="225" x2="320" y2="242"/>
+                  <line x1="352" y1="225" x2="350" y2="242"/>
+                  <line x1="380" y1="224" x2="380" y2="240"/>
+                  <line x1="408" y1="220" x2="410" y2="234"/>
+                  <line x1="434" y1="212" x2="438" y2="226"/>
+                </g>
+                <!-- 垂れ房（しめ飾り） -->
+                <path d="M276 238 L266 266 L284 266 Z" fill="#c9a259"/>
+                <path d="M340 246 L331 278 L349 278 Z" fill="#c9a259"/>
+                <path d="M404 238 L396 266 L414 266 Z" fill="#c9a259"/>
+                <!-- 紙垂（しで）5枚 -->
+                <g class="shide-group">
+                  <polygon points="246,226 256,226 251,240 260,240 252,262 243,245 251,245" fill="#f4f6ff" stroke="#cbd4ec" stroke-width="0.8"/>
+                  <polygon points="292,238 302,238 297,252 306,252 298,274 289,257 297,257" fill="#f4f6ff" stroke="#cbd4ec" stroke-width="0.8"/>
+                  <polygon points="335,244 345,244 340,258 349,258 341,280 332,263 340,263" fill="#f4f6ff" stroke="#cbd4ec" stroke-width="0.8"/>
+                  <polygon points="378,238 388,238 383,252 392,252 384,274 375,257 383,257" fill="#f4f6ff" stroke="#cbd4ec" stroke-width="0.8"/>
+                  <polygon points="424,226 434,226 429,240 438,240 430,262 421,245 429,245" fill="#f4f6ff" stroke="#cbd4ec" stroke-width="0.8"/>
+                </g>
+              </g>
+
+              <!-- 鈴緒・本坪鈴（金属光沢） -->
+              <g class="suzu-group">
+                <line x1="340" y1="234" x2="340" y2="314" stroke="#b92a22" stroke-width="10" stroke-linecap="round"/>
+                <line x1="340" y1="234" x2="340" y2="314" stroke="#fff6ea" stroke-width="3" stroke-dasharray="10 10"/>
+                <circle cx="340" cy="242" r="14" fill="url(#bellGoldGrad)" stroke="#7a5612" stroke-width="1.5"/>
+                <path d="M332 246 Q340 250 348 246" stroke="#5a3c09" stroke-width="2" stroke-linecap="round"/>
+              </g>
+
+              <!-- 和紙発光する左右の紅白提灯 -->
+              <g class="lantern-swing lantern-left" filter="url(#haidenSoftGlow)">
+                <line x1="172" y1="214" x2="172" y2="232" stroke="#ffd166" stroke-width="2"/>
+                <rect x="152" y="232" width="40" height="54" rx="18" fill="url(#lanternGlowL)"/>
+                <rect x="152" y="232" width="40" height="14" rx="7" fill="#b8241d"/>
+                <rect x="152" y="272" width="40" height="14" rx="7" fill="#b8241d"/>
+                <g stroke="rgba(140,24,18,0.45)" stroke-width="1.3">
+                  <line x1="156" y1="252" x2="188" y2="252"/>
+                  <line x1="155" y1="262" x2="189" y2="262"/>
+                  <line x1="156" y1="271" x2="188" y2="271"/>
+                </g>
+              </g>
+              <g class="lantern-swing lantern-right" filter="url(#haidenSoftGlow)">
+                <line x1="508" y1="214" x2="508" y2="232" stroke="#ffd166" stroke-width="2"/>
+                <rect x="488" y="232" width="40" height="54" rx="18" fill="url(#lanternGlowL)"/>
+                <rect x="488" y="232" width="40" height="14" rx="7" fill="#b8241d"/>
+                <rect x="488" y="272" width="40" height="14" rx="7" fill="#b8241d"/>
+                <g stroke="rgba(140,24,18,0.45)" stroke-width="1.3">
+                  <line x1="492" y1="252" x2="524" y2="252"/>
+                  <line x1="491" y1="262" x2="525" y2="262"/>
+                  <line x1="492" y1="271" x2="524" y2="271"/>
+                </g>
+              </g>
+
+              <!-- 賽銭箱（木目陰影） -->
+              <rect x="288" y="338" width="104" height="36" rx="2" fill="url(#woodBoxGrad)" stroke="#1b120e" stroke-width="1.5"/>
+              <rect x="284" y="332" width="112" height="8" rx="2" fill="#7c5945"/>
+              <g stroke="#1b120e" stroke-width="3.2">
+                <line x1="304" y1="333" x2="304" y2="344"/>
+                <line x1="322" y1="333" x2="322" y2="344"/>
+                <line x1="340" y1="333" x2="340" y2="344"/>
+                <line x1="358" y1="333" x2="358" y2="344"/>
+                <line x1="376" y1="333" x2="376" y2="344"/>
+              </g>
+            </svg>
+
+            <!-- 拝殿前 右かがり火 -->
+            <div class="kagaribi kagaribi-right" aria-hidden="true">
+              <svg viewBox="0 0 110 175" fill="none">
+                <circle cx="55" cy="70" r="54" fill="url(#kagGlowL)"/>
+                <g class="flame-outer kag-flame">
+                  <path d="M55 24 C68 48 77 66 71 84 C66 96 44 96 39 84 C33 66 43 48 55 24 Z" fill="url(#kagFlameOutL)"/>
+                </g>
+                <g class="flame-core kag-flame-inner">
+                  <path d="M55 46 C63 62 67 74 63 85 C59 92 51 92 47 85 C43 74 47 62 55 46 Z" fill="url(#kagFlameCoreL)"/>
+                </g>
+                <path d="M30 82 L80 82 L73 102 L37 102 Z" fill="url(#kagIronL)" stroke="#0d1016" stroke-width="1.5"/>
+                <g stroke="#2a2f3b" stroke-width="2.5">
+                  <line x1="36" y1="74" x2="36" y2="96"/>
+                  <line x1="48" y1="73" x2="48" y2="98"/>
+                  <line x1="62" y1="73" x2="62" y2="98"/>
+                  <line x1="74" y1="74" x2="74" y2="96"/>
+                </g>
+                <path d="M32 76 Q55 82 78 76" stroke="#1b1f29" stroke-width="3" fill="none"/>
+                <g stroke="url(#kagIronL)" stroke-width="5.5" stroke-linecap="round">
+                  <line x1="55" y1="100" x2="55" y2="164"/>
+                  <line x1="48" y1="100" x2="26" y2="166"/>
+                  <line x1="62" y1="100" x2="84" y2="166"/>
+                </g>
+                <ellipse cx="55" cy="166" rx="34" ry="6" fill="rgba(255,130,50,0.2)"/>
+              </svg>
+            </div>
+          </div>
 
           <div class="haiden-caption">
             <p id="shrine-clock-label" class="shrine-clock-label">大晦日</p>
@@ -235,46 +514,117 @@
           </div>
         </div>
 
-        <!-- 連続する鳥居コンテナ（shrine.js が6基生成） -->
+        <!-- 連続する明神鳥居コンテナ（shrine.js が6基生成・1/3/5基目にしめ縄） -->
         <div id="torii-field" class="torii-field" aria-hidden="true"></div>
 
-        <!-- 参道沿いの灯籠コンテナ（shrine.js が生成） -->
+        <!-- 参道沿いの石灯籠コンテナ（shrine.js が生成） -->
         <div id="toro-field" class="toro-field" aria-hidden="true"></div>
 
-        <!-- 大晦日の焚火（フラットSVG・幾何学的に揺らめく多層の炎） -->
+        <!-- 参道中盤の大焚火（どんど焼き風・熾火・薪・多層グラデーション炎） -->
         <div id="bonfire-area" class="bonfire-area" aria-hidden="true">
-          <svg class="bonfire-svg" viewBox="0 0 220 220" fill="none">
-            <!-- 地面の暖かい反射 -->
-            <ellipse cx="110" cy="184" rx="84" ry="18" fill="rgba(255,159,67,0.24)"/>
-            <!-- 石囲い -->
-            <g fill="#2d364d" stroke="#182034" stroke-width="2">
-              <ellipse cx="52" cy="182" rx="18" ry="10"/>
-              <ellipse cx="82" cy="192" rx="20" ry="11"/>
-              <ellipse cx="114" cy="195" rx="21" ry="11"/>
-              <ellipse cx="146" cy="191" rx="20" ry="11"/>
-              <ellipse cx="172" cy="181" rx="17" ry="10"/>
+          <svg class="bonfire-svg" viewBox="0 0 260 250" fill="none">
+            <defs>
+              <radialGradient id="bfHalo" cx="50%" cy="62%" r="50%">
+                <stop offset="0%" stop-color="#ffaa44" stop-opacity="0.56"/>
+                <stop offset="48%" stop-color="#ff5e1f" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#ff4400" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="bfGroundGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ff9933" stop-opacity="0.46"/>
+                <stop offset="100%" stop-color="#ff5500" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="bfFlameOut" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stop-color="#b8240c"/>
+                <stop offset="50%" stop-color="#ff5d1f"/>
+                <stop offset="100%" stop-color="#ff9d2e" stop-opacity="0.82"/>
+              </linearGradient>
+              <linearGradient id="bfFlameMid" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stop-color="#ff6b1a"/>
+                <stop offset="55%" stop-color="#ffad33"/>
+                <stop offset="100%" stop-color="#ffe066"/>
+              </linearGradient>
+              <linearGradient id="bfFlameCore" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stop-color="#ffd166"/>
+                <stop offset="70%" stop-color="#fff0a8"/>
+                <stop offset="100%" stop-color="#fffdf0"/>
+              </linearGradient>
+              <linearGradient id="bfRockGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#5d5258"/>
+                <stop offset="45%" stop-color="#2c3142"/>
+                <stop offset="100%" stop-color="#141824"/>
+              </linearGradient>
+              <linearGradient id="bfLogGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6e442f"/>
+                <stop offset="55%" stop-color="#3c251c"/>
+                <stop offset="100%" stop-color="#1d120e"/>
+              </linearGradient>
+            </defs>
+
+            <!-- 炎の空間光輪と地面の照り返し -->
+            <circle cx="130" cy="148" r="112" fill="url(#bfHalo)"/>
+            <ellipse cx="130" cy="206" rx="108" ry="26" fill="url(#bfGroundGlow)"/>
+
+            <!-- 淡い煙のゆらぎ -->
+            <g class="bonfire-smoke" opacity="0.22">
+              <ellipse cx="128" cy="48" rx="22" ry="12" fill="#8993b0"/>
+              <ellipse cx="140" cy="28" rx="30" ry="15" fill="#7782a0"/>
             </g>
-            <!-- 組まれた薪 -->
-            <g stroke-linecap="round">
-              <rect x="64" y="156" width="92" height="12" rx="5" fill="#4f362b" transform="rotate(-22 110 162)"/>
-              <rect x="64" y="156" width="92" height="12" rx="5" fill="#634436" transform="rotate(22 110 162)"/>
-              <rect x="74" y="168" width="72" height="11" rx="5" fill="#3e2a21"/>
+
+            <!-- 奥側の石囲い -->
+            <g fill="#222736" stroke="#121622" stroke-width="1.5">
+              <ellipse cx="82" cy="190" rx="20" ry="11"/>
+              <ellipse cx="130" cy="184" rx="24" ry="11"/>
+              <ellipse cx="178" cy="190" rx="20" ry="11"/>
             </g>
-            <!-- 多層の炎（外→中→芯） -->
+
+            <!-- 焦げ目のある薪の山 -->
+            <g>
+              <rect x="64" y="166" width="116" height="16" rx="7" fill="url(#bfLogGrad)" transform="rotate(-26 122 174)"/>
+              <rect x="80" y="166" width="116" height="16" rx="7" fill="url(#bfLogGrad)" transform="rotate(26 138 174)"/>
+              <rect x="78" y="182" width="104" height="15" rx="6" fill="url(#bfLogGrad)"/>
+              <rect x="94" y="172" width="72" height="12" rx="5" fill="#2b1912" transform="rotate(-8 130 178)"/>
+            </g>
+
+            <!-- 赤熱した熾火（おきび） -->
+            <g class="embers-glow">
+              <ellipse cx="114" cy="182" rx="10" ry="5" fill="#ff4d1a"/>
+              <ellipse cx="132" cy="185" rx="13" ry="6" fill="#ff7315"/>
+              <ellipse cx="148" cy="180" rx="9" ry="4.5" fill="#ffaa22"/>
+              <circle cx="124" cy="176" r="4" fill="#ffe066"/>
+            </g>
+
+            <!-- 多層グラデーションの炎（外・左右の舌・中・芯） -->
             <g class="flame-outer">
-              <path d="M110 42 C142 92 158 122 146 154 C138 174 82 174 74 154 C62 122 80 94 110 42 Z" fill="#ff6b35"/>
+              <path d="M130 34 C166 90 190 132 176 172 C164 196 96 196 84 172 C70 132 96 90 130 34 Z" fill="url(#bfFlameOut)"/>
+              <path d="M98 112 C110 134 114 156 106 176 C94 184 74 168 78 148 C82 132 90 124 98 112 Z" fill="url(#bfFlameOut)" opacity="0.88"/>
+              <path d="M164 108 C176 126 184 148 178 168 C166 182 146 178 148 156 C150 138 156 124 164 108 Z" fill="url(#bfFlameOut)" opacity="0.85"/>
             </g>
             <g class="flame-mid">
-              <path d="M110 68 C132 104 142 126 134 152 C126 168 94 168 86 152 C78 126 90 106 110 68 Z" fill="#ff9f43"/>
+              <path d="M130 68 C156 112 170 142 158 172 C148 188 112 188 102 172 C90 142 104 112 130 68 Z" fill="url(#bfFlameMid)"/>
             </g>
             <g class="flame-core">
-              <path d="M110 104 C122 124 126 138 120 154 C116 164 104 164 100 154 C94 138 100 124 110 104 Z" fill="#ffd166"/>
+              <path d="M130 112 C144 134 150 152 144 172 C138 182 122 182 116 172 C110 152 116 134 130 112 Z" fill="url(#bfFlameCore)"/>
+            </g>
+
+            <!-- 手前側の石囲い（炎の照り返し付き） -->
+            <g fill="url(#bfRockGrad)" stroke="#121622" stroke-width="1.5">
+              <ellipse cx="62" cy="202" rx="22" ry="12"/>
+              <ellipse cx="96" cy="214" rx="25" ry="13"/>
+              <ellipse cx="132" cy="218" rx="26" ry="13"/>
+              <ellipse cx="168" cy="214" rx="24" ry="13"/>
+              <ellipse cx="200" cy="202" rx="21" ry="12"/>
+            </g>
+            <!-- 石の縁への炎ハイライト -->
+            <g stroke="#ff9f43" stroke-opacity="0.4" stroke-width="1.6" stroke-linecap="round">
+              <path d="M84 205 Q96 200 108 205"/>
+              <path d="M118 209 Q132 204 146 209"/>
+              <path d="M156 205 Q168 200 180 205"/>
             </g>
           </svg>
         </div>
       </div>
 
-      <!-- 粉雪・火の粉・拝殿タップ光演出用Canvas -->
+      <!-- 2層粉雪・発光火の粉・煙・拝殿タップ光演出用Canvas -->
       <canvas id="shrine-canvas" class="shrine-canvas" aria-hidden="true"></canvas>
 
       <!-- エディトリアル縦書き情景タイトル -->
@@ -294,7 +644,7 @@
     </div>
   </section>
 
-  <script src="shrine.js?v=20270101"></script>
-  <script src="app.js?v=20270101"></script>
+  <script src="shrine.js?v=20270102"></script>
+  <script src="app.js?v=20270102"></script>
 </body>
 </html>
