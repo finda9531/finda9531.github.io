@@ -26,10 +26,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600;700&family=Yuji+Syuku&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20270101">
 </head>
 <body>
-  <!-- 演出用キャンバス（タップ・長押し・スワイプ・ランダム演出） -->
+  <!-- 通常画面用演出キャンバス（ひび割れ・破砕片もここで描画） -->
   <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
 
   <!-- 1. 入口画面（初期表示） -->
@@ -84,6 +84,217 @@
     </article>
   </main>
 
-  <script src="app.js"></script>
+  <!-- 4. 隠しイースターエッグ：夜の境内スクロール体験 -->
+  <section id="shrine-screen" class="shrine-screen hidden" aria-hidden="true" aria-label="夜の境内">
+    <div class="shrine-sticky">
+      <!-- 夜空・三日月・星・遠景シルエット -->
+      <div class="shrine-sky" aria-hidden="true">
+        <div id="shrine-stars" class="shrine-stars"></div>
+        <svg id="shrine-moon" class="shrine-moon" viewBox="0 0 120 120" fill="none">
+          <circle cx="60" cy="60" r="46" fill="rgba(238,242,255,0.06)"/>
+          <path d="M68 20a38 38 0 1 0 32 58 30 30 0 1 1-32-58Z" fill="#eef2ff"/>
+        </svg>
+        <!-- 遠くの木立と山のフラットシルエット -->
+        <svg class="shrine-hills" viewBox="0 0 1440 240" preserveAspectRatio="none">
+          <path d="M0 175 L140 120 L270 158 L410 102 L560 150 L720 128 L880 152 L1040 96 L1190 146 L1320 112 L1440 165 L1440 240 L0 240 Z" fill="#0d1428"/>
+          <path d="M0 198 Q180 162 360 190 T720 184 T1080 192 T1440 178 L1440 240 L0 240 Z" fill="#090f1f"/>
+        </svg>
+      </div>
+
+      <!-- 幾何学的な参道パースレイヤー -->
+      <div class="shrine-ground" aria-hidden="true">
+        <svg class="approach-svg" viewBox="0 0 1000 420" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="pathGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#17223e" stop-opacity="0.1"/>
+              <stop offset="100%" stop-color="#1f2a44" stop-opacity="0.95"/>
+            </linearGradient>
+          </defs>
+          <!-- 中央参道の台形面 -->
+          <polygon points="484,0 516,0 920,420 80,420" fill="url(#pathGrad)"/>
+          <!-- 放射状のパースライン -->
+          <g stroke="rgba(238,242,255,0.16)" stroke-width="1.2">
+            <line x1="484" y1="0" x2="80" y2="420"/>
+            <line x1="494" y1="0" x2="290" y2="420"/>
+            <line x1="500" y1="0" x2="500" y2="420" stroke-dasharray="6 10" stroke="rgba(255,209,102,0.14)"/>
+            <line x1="506" y1="0" x2="710" y2="420"/>
+            <line x1="516" y1="0" x2="920" y2="420"/>
+          </g>
+        </svg>
+        <div id="stone-steps" class="stone-steps"></div>
+      </div>
+
+      <!-- 焚火エリアの温かいアンビエントグロー -->
+      <div id="bonfire-glow" class="bonfire-glow" aria-hidden="true"></div>
+
+      <!-- 奥行きステージ（拝殿・鳥居6基・灯籠ペア・焚火） -->
+      <div id="shrine-world" class="shrine-world">
+        <!-- 拝殿（クライマックス） -->
+        <div id="haiden" class="haiden-layer">
+          <svg id="haiden-svg" class="haiden-svg" viewBox="0 0 640 420" fill="none" aria-label="拝殿">
+            <!-- 基壇・石段 -->
+            <rect x="64" y="346" width="512" height="18" fill="#1e273e"/>
+            <rect x="82" y="364" width="476" height="14" fill="#172035"/>
+            <rect x="236" y="364" width="168" height="36" fill="#232d47"/>
+            <line x1="236" y1="376" x2="404" y2="376" stroke="#313d5c" stroke-width="2"/>
+            <line x1="236" y1="388" x2="404" y2="388" stroke="#313d5c" stroke-width="2"/>
+
+            <!-- 柱・壁面 -->
+            <rect x="114" y="196" width="412" height="150" fill="#131a2d"/>
+            <rect x="150" y="210" width="340" height="136" fill="#0d1322"/>
+            <!-- 拝殿奥の温かな灯り（障子格子） -->
+            <rect x="242" y="226" width="156" height="114" fill="#ffb86b" fill-opacity="0.22"/>
+            <g stroke="#2a3044" stroke-width="3">
+              <line x1="281" y1="226" x2="281" y2="340"/>
+              <line x1="320" y1="226" x2="320" y2="340"/>
+              <line x1="359" y1="226" x2="359" y2="340"/>
+              <line x1="242" y1="264" x2="398" y2="264"/>
+              <line x1="242" y1="302" x2="398" y2="302"/>
+            </g>
+            <!-- 朱色の柱 -->
+            <g fill="#c9352b">
+              <rect x="112" y="196" width="18" height="150"/>
+              <rect x="220" y="196" width="18" height="150"/>
+              <rect x="402" y="196" width="18" height="150"/>
+              <rect x="510" y="196" width="18" height="150"/>
+            </g>
+            <!-- 高欄（手すり） -->
+            <rect x="92" y="314" width="136" height="8" rx="2" fill="#a8231c"/>
+            <rect x="412" y="314" width="136" height="8" rx="2" fill="#a8231c"/>
+            <rect x="92" y="330" width="136" height="6" rx="2" fill="#881d17"/>
+            <rect x="412" y="330" width="136" height="6" rx="2" fill="#881d17"/>
+
+            <!-- 入母屋屋根（モダンフラット構成） -->
+            <path d="M56 196 L160 112 L480 112 L584 196 Z" fill="#182238"/>
+            <path d="M36 196 Q320 222 604 196 L584 186 Q320 208 56 186 Z" fill="#24314f"/>
+            <!-- 大棟と千木・鰹木 -->
+            <rect x="150" y="102" width="340" height="14" rx="4" fill="#d9a93d"/>
+            <g stroke="#d9a93d" stroke-width="6" stroke-linecap="round">
+              <line x1="176" y1="108" x2="146" y2="66"/>
+              <line x1="158" y1="108" x2="190" y2="66"/>
+              <line x1="464" y1="108" x2="494" y2="66"/>
+              <line x1="482" y1="108" x2="450" y2="66"/>
+            </g>
+            <g fill="#f0c869">
+              <rect x="238" y="92" width="22" height="12" rx="4"/>
+              <rect x="282" y="92" width="22" height="12" rx="4"/>
+              <rect x="336" y="92" width="22" height="12" rx="4"/>
+              <rect x="380" y="92" width="22" height="12" rx="4"/>
+            </g>
+
+            <!-- 注連縄（しめなわ） -->
+            <path d="M238 214 Q320 238 402 214" stroke="#e4c27a" stroke-width="11" stroke-linecap="round"/>
+            <path d="M238 214 Q320 238 402 214" stroke="#c59b38" stroke-width="3" stroke-dasharray="10 8" stroke-linecap="round"/>
+
+            <!-- 紙垂（しで） -->
+            <g class="shide-group">
+              <polygon points="274,224 282,224 278,236 286,236 279,254 272,240 278,240" fill="#eef2ff"/>
+              <polygon points="358,224 366,224 362,236 370,236 363,254 356,240 362,240" fill="#eef2ff"/>
+            </g>
+
+            <!-- 鈴緒・鈴 -->
+            <g class="suzu-group">
+              <line x1="320" y1="224" x2="320" y2="296" stroke="#d9382e" stroke-width="8" stroke-linecap="round"/>
+              <line x1="320" y1="224" x2="320" y2="296" stroke="#eef2ff" stroke-width="2" stroke-dasharray="8 8"/>
+              <circle cx="320" cy="232" r="10" fill="#ffd166" stroke="#c59b38" stroke-width="2"/>
+            </g>
+
+            <!-- 左右の紅白提灯 -->
+            <g class="lantern-swing lantern-left">
+              <line x1="176" y1="202" x2="176" y2="220" stroke="#ffd166" stroke-width="2"/>
+              <rect x="160" y="220" width="32" height="44" rx="14" fill="#ff9f43"/>
+              <rect x="160" y="220" width="32" height="12" rx="6" fill="#d9382e"/>
+              <rect x="160" y="252" width="32" height="12" rx="6" fill="#d9382e"/>
+              <line x1="164" y1="236" x2="188" y2="236" stroke="#d9382e" stroke-opacity="0.45" stroke-width="1.5"/>
+              <line x1="164" y1="248" x2="188" y2="248" stroke="#d9382e" stroke-opacity="0.45" stroke-width="1.5"/>
+            </g>
+            <g class="lantern-swing lantern-right">
+              <line x1="464" y1="202" x2="464" y2="220" stroke="#ffd166" stroke-width="2"/>
+              <rect x="448" y="220" width="32" height="44" rx="14" fill="#ff9f43"/>
+              <rect x="448" y="220" width="32" height="12" rx="6" fill="#d9382e"/>
+              <rect x="448" y="252" width="32" height="12" rx="6" fill="#d9382e"/>
+              <line x1="452" y1="236" x2="476" y2="236" stroke="#d9382e" stroke-opacity="0.45" stroke-width="1.5"/>
+              <line x1="452" y1="248" x2="476" y2="248" stroke="#d9382e" stroke-opacity="0.45" stroke-width="1.5"/>
+            </g>
+
+            <!-- 賽銭箱 -->
+            <rect x="276" y="328" width="88" height="32" rx="2" fill="#2c2420"/>
+            <rect x="272" y="324" width="96" height="6" rx="2" fill="#6b5142"/>
+            <g stroke="#1b1512" stroke-width="3">
+              <line x1="292" y1="324" x2="292" y2="334"/>
+              <line x1="306" y1="324" x2="306" y2="334"/>
+              <line x1="320" y1="324" x2="320" y2="334"/>
+              <line x1="334" y1="324" x2="334" y2="334"/>
+              <line x1="348" y1="324" x2="348" y2="334"/>
+            </g>
+          </svg>
+
+          <div class="haiden-caption">
+            <p id="shrine-clock-label" class="shrine-clock-label">大晦日</p>
+            <p id="shrine-clock-value" class="shrine-clock-value">--:--:--</p>
+          </div>
+        </div>
+
+        <!-- 連続する鳥居コンテナ（shrine.js が6基生成） -->
+        <div id="torii-field" class="torii-field" aria-hidden="true"></div>
+
+        <!-- 参道沿いの灯籠コンテナ（shrine.js が生成） -->
+        <div id="toro-field" class="toro-field" aria-hidden="true"></div>
+
+        <!-- 大晦日の焚火（フラットSVG・幾何学的に揺らめく多層の炎） -->
+        <div id="bonfire-area" class="bonfire-area" aria-hidden="true">
+          <svg class="bonfire-svg" viewBox="0 0 220 220" fill="none">
+            <!-- 地面の暖かい反射 -->
+            <ellipse cx="110" cy="184" rx="84" ry="18" fill="rgba(255,159,67,0.24)"/>
+            <!-- 石囲い -->
+            <g fill="#2d364d" stroke="#182034" stroke-width="2">
+              <ellipse cx="52" cy="182" rx="18" ry="10"/>
+              <ellipse cx="82" cy="192" rx="20" ry="11"/>
+              <ellipse cx="114" cy="195" rx="21" ry="11"/>
+              <ellipse cx="146" cy="191" rx="20" ry="11"/>
+              <ellipse cx="172" cy="181" rx="17" ry="10"/>
+            </g>
+            <!-- 組まれた薪 -->
+            <g stroke-linecap="round">
+              <rect x="64" y="156" width="92" height="12" rx="5" fill="#4f362b" transform="rotate(-22 110 162)"/>
+              <rect x="64" y="156" width="92" height="12" rx="5" fill="#634436" transform="rotate(22 110 162)"/>
+              <rect x="74" y="168" width="72" height="11" rx="5" fill="#3e2a21"/>
+            </g>
+            <!-- 多層の炎（外→中→芯） -->
+            <g class="flame-outer">
+              <path d="M110 42 C142 92 158 122 146 154 C138 174 82 174 74 154 C62 122 80 94 110 42 Z" fill="#ff6b35"/>
+            </g>
+            <g class="flame-mid">
+              <path d="M110 68 C132 104 142 126 134 152 C126 168 94 168 86 152 C78 126 90 106 110 68 Z" fill="#ff9f43"/>
+            </g>
+            <g class="flame-core">
+              <path d="M110 104 C122 124 126 138 120 154 C116 164 104 164 100 154 C94 138 100 124 110 104 Z" fill="#ffd166"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 粉雪・火の粉・拝殿タップ光演出用Canvas -->
+      <canvas id="shrine-canvas" class="shrine-canvas" aria-hidden="true"></canvas>
+
+      <!-- エディトリアル縦書き情景タイトル -->
+      <div class="shrine-chapter" aria-hidden="true">
+        <p id="shrine-chapter-text" class="shrine-chapter-text">大晦日</p>
+      </div>
+
+      <!-- 画面右端の極細進捗ライン（朱点のみ） -->
+      <div class="shrine-progress" aria-hidden="true">
+        <div class="shrine-progress-track">
+          <div id="shrine-progress-dot" class="shrine-progress-dot"></div>
+        </div>
+      </div>
+
+      <!-- 控えめな復帰リンク -->
+      <button type="button" id="btn-exit-shrine" class="btn-shrine-exit">年賀状へ戻る</button>
+    </div>
+  </section>
+
+  <script src="shrine.js?v=20270101"></script>
+  <script src="app.js?v=20270101"></script>
 </body>
 </html>

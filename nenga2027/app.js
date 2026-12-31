@@ -1,14 +1,10 @@
 /**
  * 謹賀新年 2027 シンプルデジタル年賀状
  * 画面構成:
- *   1. intro: 入口画面（「年が明けるまで待ってください」＋「年賀状を見る」）
- *   2. gate:  未解禁・待機画面（2027年1月1日 0:00 JSTまで「まだ年は明けていません」）
- *   3. card:  年賀状本体画面（年明け後のみ表示・無加工の元画像・ボタンなし）
- * 演出:
- *   - タップ（4種ランダム）
- *   - 長押し（チャージ発光 → 特大の二重花火＋梅＆金箔＋多重波紋）
- *   - スワイプ／ドラッグ（金朱リボン＋梅・金箔 → 終点バースト）
- *   - 完全ランダムなタイミングでの自律演出（5種）
+ *   1. intro:  入口画面（「年賀状」＋「年賀状を見る」）
+ *   2. gate:   未解禁・待機画面（2027年1月1日 0:00 JSTまで「まだ年は明けていません」）
+ *   3. card:   年賀状本体画面（年明け後のみ表示・無加工の元画像・ボタンなし）
+ *   4. shrine: 隠しイースターエッグ（たくさんタップで画面が砕けて夜の境内へ）
  */
 (() => {
   'use strict';
@@ -16,6 +12,9 @@
   const TARGET_JST_MS = Date.parse('2027-01-01T00:00:00+09:00');
   const LONG_PRESS_MS = 350;
   const MAX_CHARGE_MS = 1800;
+  const CRACK_START_TAPS = 8;
+  const SHATTER_TRIGGER_TAPS = 15;
+  const TAP_RESET_IDLE_MS = 10000;
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const els = {
@@ -33,7 +32,8 @@
   };
 
   const state = {
-    screen: 'intro', // 'intro' | 'gate' | 'card'
+    screen: 'intro', // 'intro' | 'gate' | 'card' | 'shrine'
+    lastNormalScreen: 'intro',
     unlockedNotified: false,
     dragging: false,
     pointerId: null,
@@ -47,7 +47,11 @@
     autoReleased: false,
     longPressTimer: null,
     maxChargeTimer: null,
-    randomFxTimer: null
+    randomFxTimer: null,
+    // イースターエッグ状態
+    tapCount: 0,
+    lastTapResetTimer: null,
+    isShattering: false
   };
 
   function isNewYear() {
@@ -75,6 +79,10 @@
     const unlocked = isNewYear();
     const diff = TARGET_JST_MS - Date.now();
 
+    if (window.NengaShrine) {
+      window.NengaShrine.updateClock(TARGET_JST_MS);
+    }
+
     if (!unlocked) {
       els.gateTitle.textContent = 'まだ年は明けていません';
       els.countdown.textContent = formatCountdown(diff);
@@ -84,7 +92,6 @@
       return;
     }
 
-    // 2027年(JST)に到達して自動解禁
     els.gateTitle.textContent = 'あけましておめでとうございます';
     els.countdown.textContent = '2027.01.01';
     els.countdownNote.textContent = '令和九年 元旦';
@@ -93,12 +100,14 @@
 
     if (!state.unlockedNotified) {
       state.unlockedNotified = true;
-      triggerStarmine(3);
+      if (state.screen !== 'shrine') {
+        triggerStarmine(3);
+      }
     }
   }
 
   /* ========================================================================
-     2. 画面遷移（intro -> gate / card, gate -> intro / card）
+     2. 通常画面遷移（intro <-> gate -> card）
      ======================================================================== */
   function showScreen(target) {
     const screenMap = {
@@ -111,14 +120,14 @@
     const nextEl = screenMap[target];
     if (!nextEl || state.screen === target) return;
 
-    // 年明け前は絶対に年賀状本体を開かせない
     if (target === 'card' && !isNewYear()) {
       showScreen('gate');
       return;
     }
 
     state.screen = target;
-    currentEl.classList.add('is-leaving');
+    state.lastNormalScreen = target;
+    if (currentEl) currentEl.classList.add('is-leaving');
 
     setTimeout(() => {
       Object.entries(screenMap).forEach(([key, el]) => {
@@ -143,19 +152,21 @@
   }
 
   /* ========================================================================
-     3. Canvas 2D 演出エンジン
+     3. Canvas 2D 演出エンジン（通常演出 ＋ ひび割れ ＋ 画面破砕）
      ======================================================================== */
   const ctx = els.canvas.getContext('2d');
   let viewW = window.innerWidth;
   let viewH = window.innerHeight;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  const trail = [];      // スワイプ軌跡リボン
-  const particles = [];  // 梅・金箔・花火・光粒
-  const ripples = [];    // 波紋
-  const rockets = [];    // 下から昇る打ち上げ花火
-  const meteors = [];    // 和紙を横切る金の流星
-  const ambient = [];    // 開封後にゆっくり舞う梅・金箔
+  const trail = [];
+  const particles = [];
+  const ripples = [];
+  const rockets = [];
+  const meteors = [];
+  const ambient = [];
+  const cracks = [];     // ひび割れポリライン
+  const shards = [];     // 画面破砕の多角形破片
 
   const PALETTE_FESTIVE = ['#c8372d', '#d9a93d', '#f09aa8', '#e8c468', '#b93f35'];
 
@@ -215,7 +226,6 @@
     ripples.push({ x, y, r: 8, maxR, life: 1, color, lineWidth });
   }
 
-  // (A) 和風花火（菊・牡丹型）
   function triggerFireworkBurst(x, y, count = 34, power = 1) {
     if (prefersReducedMotion) return;
     addRipple(x, y, 76 * power, '#c59b38', 1.8);
@@ -244,7 +254,6 @@
     }
   }
 
-  // (B) 紅白の梅の開花バースト
   function triggerUmeBloom(x, y, count = 16) {
     if (prefersReducedMotion) return;
     addRipple(x, y, 92, '#e68fa0', 1.6);
@@ -268,7 +277,6 @@
     }
   }
 
-  // (C) 多重波紋＋金粉きらめき
   function triggerMultiRipple(x, y) {
     if (prefersReducedMotion) return;
     addRipple(x, y, 64, '#c8372d', 2.0);
@@ -295,7 +303,6 @@
     }
   }
 
-  // (D) 末広がり（扇状）の金箔シャワー
   function triggerFanShower(x, y, count = 26) {
     if (prefersReducedMotion) return;
     for (let i = 0; i < count; i++) {
@@ -319,7 +326,6 @@
     }
   }
 
-  // タップ時：4種をランダムに発動
   function triggerRandomTapFx(x, y) {
     const choice = Math.floor(Math.random() * 4);
     if (choice === 0) triggerFireworkBurst(x, y, viewW < 600 ? 28 : 38, 1);
@@ -328,25 +334,16 @@
     else triggerFanShower(x, y, viewW < 600 ? 20 : 28);
   }
 
-  // 長押し解放時：チャージ量に応じた特大二重花火＋梅＆金箔＋多重波紋
   function triggerChargedGrandBurst(x, y, chargeRatio) {
     if (prefersReducedMotion) return;
     const p = 1.05 + chargeRatio * 0.65;
     addRipple(x, y, 120 * p, '#c59b38', 2.4);
     setTimeout(() => addRipple(x, y, 185 * p, '#c8372d', 1.6), 120);
-
-    // 外輪
     triggerFireworkBurst(x, y, Math.round((viewW < 600 ? 34 : 52) * (0.85 + chargeRatio * 0.35)), p);
-    // 内輪（時間差で華やかに）
-    setTimeout(() => {
-      triggerUmeBloom(x, y, Math.round(12 + chargeRatio * 12));
-    }, 90);
-    setTimeout(() => {
-      triggerFanShower(x, y, Math.round(16 + chargeRatio * 16));
-    }, 150);
+    setTimeout(() => triggerUmeBloom(x, y, Math.round(12 + chargeRatio * 12)), 90);
+    setTimeout(() => triggerFanShower(x, y, Math.round(16 + chargeRatio * 16)), 150);
   }
 
-  // 下から軌跡を描いて昇る打ち上げ花火ロケット
   function launchRocket(tx, ty) {
     if (prefersReducedMotion) return;
     const targetX = tx !== undefined ? tx : viewW * (0.14 + Math.random() * 0.72);
@@ -367,7 +364,6 @@
     }
   }
 
-  // 和紙を斜めに横切る金の流星
   function launchMeteor() {
     if (prefersReducedMotion) return;
     const fromLeft = Math.random() > 0.5;
@@ -376,18 +372,17 @@
       y: viewH * (0.08 + Math.random() * 0.42),
       vx: (fromLeft ? 1 : -1) * (8.5 + Math.random() * 4),
       vy: 1.6 + Math.random() * 2.2,
-      history: [],
-      life: 1
+      history: []
     });
   }
 
-  // 横から吹き抜ける梅と金箔のそよ風
   function launchUmeBreeze() {
     if (prefersReducedMotion) return;
     const fromLeft = Math.random() > 0.5;
     const count = viewW < 600 ? 14 : 22;
     for (let i = 0; i < count; i++) {
       setTimeout(() => {
+        if (state.screen === 'shrine') return;
         particles.push({
           kind: Math.random() > 0.42 ? 'ume' : 'gold',
           x: fromLeft ? -16 : viewW + 16,
@@ -406,7 +401,6 @@
     }
   }
 
-  // スワイプ中に軌跡へ梅・金箔・光の粒を放出
   function emitSwipeParticles(x, y, dx, dy) {
     if (prefersReducedMotion) return;
     const speed = Math.min(18, Math.hypot(dx, dy));
@@ -437,7 +431,176 @@
   }
 
   /* ========================================================================
-     4. 完全ランダムなタイミングでの自律演出スケジューラー
+     4. 隠しイースターエッグ：ひび割れ → 画面破砕 → 夜の境内
+     ======================================================================== */
+  function addCrackBurst(originX, originY, intensity = 1) {
+    const branches = 3 + Math.floor(Math.random() * 3) + Math.floor(intensity);
+    for (let b = 0; b < branches; b++) {
+      let angle = (Math.PI * 2 * b) / branches + (Math.random() - 0.5) * 0.7;
+      let cx = originX;
+      let cy = originY;
+      const pts = [{ x: cx, y: cy }];
+      const segs = 3 + Math.floor(Math.random() * 3) + Math.floor(intensity * 1.4);
+
+      for (let s = 0; s < segs; s++) {
+        const len = 26 + Math.random() * (42 + intensity * 18);
+        angle += (Math.random() - 0.5) * 0.65;
+        cx += Math.cos(angle) * len;
+        cy += Math.sin(angle) * len;
+        pts.push({ x: cx, y: cy });
+      }
+      cracks.push({
+        pts,
+        width: 1.0 + Math.random() * 1.4,
+        isGold: Math.random() < 0.28
+      });
+    }
+  }
+
+  function triggerShake() {
+    els.body.classList.remove('is-shaking');
+    void els.body.offsetWidth;
+    els.body.classList.add('is-shaking');
+    setTimeout(() => els.body.classList.remove('is-shaking'), 260);
+  }
+
+  function resetTapCounter() {
+    state.tapCount = 0;
+    cracks.length = 0;
+    if (state.lastTapResetTimer) {
+      clearTimeout(state.lastTapResetTimer);
+      state.lastTapResetTimer = null;
+    }
+  }
+
+  function registerEasterTap(x, y) {
+    if (state.screen === 'shrine' || state.isShattering) return;
+
+    state.tapCount += 1;
+    if (state.lastTapResetTimer) clearTimeout(state.lastTapResetTimer);
+    state.lastTapResetTimer = setTimeout(resetTapCounter, TAP_RESET_IDLE_MS);
+
+    if (state.tapCount >= CRACK_START_TAPS && state.tapCount < SHATTER_TRIGGER_TAPS) {
+      const intensity = (state.tapCount - CRACK_START_TAPS) / (SHATTER_TRIGGER_TAPS - CRACK_START_TAPS);
+      addCrackBurst(x, y, intensity);
+      if (state.tapCount >= 10) {
+        triggerShake();
+      }
+    }
+
+    if (state.tapCount >= SHATTER_TRIGGER_TAPS) {
+      startShatterTransition(x, y);
+    }
+  }
+
+  // 白和紙を約56個の多角形破片に分割して砕け散らす
+  function startShatterTransition(originX, originY) {
+    if (state.isShattering) return;
+    state.isShattering = true;
+    clearPressTimers();
+    if (state.lastTapResetTimer) {
+      clearTimeout(state.lastTapResetTimer);
+      state.lastTapResetTimer = null;
+    }
+
+    // 破片のメッシュグリッド（ゆがませた格子を対角分割して三角形破片を生成）
+    const cols = viewW < 640 ? 5 : 7;
+    const rows = 4;
+    const cellW = viewW / cols;
+    const cellH = viewH / rows;
+    const grid = [];
+
+    for (let r = 0; r <= rows; r++) {
+      const rowPts = [];
+      for (let c = 0; c <= cols; c++) {
+        const isEdgeX = c === 0 || c === cols;
+        const isEdgeY = r === 0 || r === rows;
+        const jx = isEdgeX ? 0 : (Math.random() - 0.5) * cellW * 0.58;
+        const jy = isEdgeY ? 0 : (Math.random() - 0.5) * cellH * 0.58;
+        rowPts.push({ x: c * cellW + jx, y: r * cellH + jy });
+      }
+      grid.push(rowPts);
+    }
+
+    shards.length = 0;
+    const makeShard = (p1, p2, p3) => {
+      const cx = (p1.x + p2.x + p3.x) / 3;
+      const cy = (p1.y + p2.y + p3.y) / 3;
+      const dx = cx - originX;
+      const dy = cy - originY;
+      const dist = Math.max(40, Math.hypot(dx, dy));
+      const force = Math.min(13, 620 / dist) + Math.random() * 4.5;
+
+      shards.push({
+        pts: [
+          { x: p1.x - cx, y: p1.y - cy },
+          { x: p2.x - cx, y: p2.y - cy },
+          { x: p3.x - cx, y: p3.y - cy }
+        ],
+        x: cx,
+        y: cy,
+        vx: (dx / dist) * force + (Math.random() - 0.5) * 2.5,
+        vy: (dy / dist) * force * 0.65 - 2.2 - Math.random() * 3.8,
+        rot: 0,
+        vrot: (Math.random() - 0.5) * 0.14,
+        alpha: 1,
+        shade: Math.random() > 0.5 ? '#faf8f3' : '#f1ece0'
+      });
+    };
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const a = grid[r][c];
+        const b = grid[r][c + 1];
+        const d = grid[r + 1][c];
+        const e = grid[r + 1][c + 1];
+        if (Math.random() > 0.5) {
+          makeShard(a, b, e);
+          makeShard(a, e, d);
+        } else {
+          makeShard(a, b, d);
+          makeShard(b, e, d);
+        }
+      }
+    }
+
+    // 破砕キャンバスを最前面にして、背後で夜の境内を開く
+    els.canvas.classList.add('is-shattering');
+    cracks.length = 0;
+    trail.length = 0;
+    particles.length = 0;
+    ripples.length = 0;
+    rockets.length = 0;
+    meteors.length = 0;
+
+    [els.introScreen, els.gateScreen, els.cardScreen].forEach((el) => {
+      el.classList.add('hidden');
+      el.setAttribute('aria-hidden', 'true');
+    });
+    els.body.classList.remove('is-opened');
+
+    state.screen = 'shrine';
+    if (window.NengaShrine) {
+      window.NengaShrine.enter(returnFromShrine);
+    }
+
+    setTimeout(() => {
+      shards.length = 0;
+      els.canvas.classList.remove('is-shattering');
+      state.isShattering = false;
+      state.tapCount = 0;
+    }, 1350);
+  }
+
+  function returnFromShrine() {
+    resetTapCounter();
+    state.isShattering = false;
+    els.canvas.classList.remove('is-shattering');
+    showScreen(state.lastNormalScreen || 'intro');
+  }
+
+  /* ========================================================================
+     5. 完全ランダムなタイミングでの自律演出スケジューラー
      ======================================================================== */
   function scheduleRandomFx() {
     if (state.randomFxTimer) clearTimeout(state.randomFxTimer);
@@ -445,15 +608,12 @@
 
     const delay = 2200 + Math.random() * 4000;
     state.randomFxTimer = setTimeout(() => {
-      if (!document.hidden) {
+      if (!document.hidden && state.screen !== 'shrine' && !state.isShattering) {
         const roll = Math.random();
-        if (roll < 0.3) {
-          launchRocket();
-        } else if (roll < 0.52) {
-          launchMeteor();
-        } else if (roll < 0.72) {
-          launchUmeBreeze();
-        } else if (roll < 0.88) {
+        if (roll < 0.3) launchRocket();
+        else if (roll < 0.52) launchMeteor();
+        else if (roll < 0.72) launchUmeBreeze();
+        else if (roll < 0.88) {
           const rx = viewW * (0.15 + Math.random() * 0.7);
           const ry = viewH * (0.15 + Math.random() * 0.7);
           triggerMultiRipple(rx, ry);
@@ -466,10 +626,48 @@
   }
 
   /* ========================================================================
-     5. 描画ループ
+     6. 描画ループ
      ======================================================================== */
   function renderFrame() {
     ctx.clearRect(0, 0, viewW, viewH);
+
+    // 破砕中は破片の回転落下を最優先で描画
+    if (shards.length > 0) {
+      for (let i = shards.length - 1; i >= 0; i--) {
+        const sh = shards[i];
+        sh.x += sh.vx;
+        sh.y += sh.vy;
+        sh.vy += 0.34;
+        sh.rot += sh.vrot;
+        sh.alpha -= 0.012;
+        if (sh.alpha <= 0 || sh.y > viewH + 220) {
+          shards.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.translate(sh.x, sh.y);
+        ctx.rotate(sh.rot);
+        ctx.globalAlpha = Math.max(0, sh.alpha);
+        ctx.fillStyle = sh.shade;
+        ctx.strokeStyle = 'rgba(31, 28, 26, 0.25)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(sh.pts[0].x, sh.pts[0].y);
+        ctx.lineTo(sh.pts[1].x, sh.pts[1].y);
+        ctx.lineTo(sh.pts[2].x, sh.pts[2].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      requestAnimationFrame(renderFrame);
+      return;
+    }
+
+    if (state.screen === 'shrine') {
+      requestAnimationFrame(renderFrame);
+      return;
+    }
 
     // 開封後は穏やかに梅と金箔が舞う
     if (state.screen === 'card') {
@@ -500,7 +698,24 @@
       }
     }
 
-    // 長押しチャージ中のリング＆吸い込み演出
+    // ひび割れ線（イースターエッグ前兆）
+    if (cracks.length > 0) {
+      for (const c of cracks) {
+        ctx.save();
+        ctx.strokeStyle = c.isGold ? 'rgba(197, 155, 56, 0.72)' : 'rgba(31, 28, 26, 0.68)';
+        ctx.lineWidth = c.width;
+        ctx.lineJoin = 'miter';
+        ctx.beginPath();
+        c.pts.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 長押しチャージ演出
     if (state.dragging && state.isCharging && !prefersReducedMotion) {
       const elapsed = Date.now() - state.pressStartTime;
       const ratio = Math.min(1, (elapsed - LONG_PRESS_MS) / (MAX_CHARGE_MS - LONG_PRESS_MS));
@@ -522,7 +737,6 @@
       ctx.fill();
       ctx.restore();
 
-      // 周囲から指先へ金の光粒を引き寄せる
       if (Math.random() < 0.75) {
         const a = Math.random() * Math.PI * 2;
         const d = 48 + Math.random() * 52;
@@ -628,7 +842,7 @@
       }
     }
 
-    // スワイプ軌跡（金＆朱の滑らかなリボン）
+    // スワイプ軌跡
     for (let i = trail.length - 1; i >= 0; i--) {
       trail[i].life -= 0.036;
       if (trail[i].life <= 0) trail.splice(i, 1);
@@ -678,7 +892,7 @@
       ctx.restore();
     }
 
-    // パーティクル（梅・金箔・花火スパーク）
+    // パーティクル
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx;
@@ -719,7 +933,7 @@
   }
 
   /* ========================================================================
-     6. ポインター操作（タップ / 長押し / スワイプ）
+     7. ポインター操作（タップ / 長押し / スワイプ / 連打イースターエッグ）
      ======================================================================== */
   function clearPressTimers() {
     if (state.longPressTimer) {
@@ -733,14 +947,13 @@
   }
 
   function bindPointerEvents() {
-    // 長押し時のコンテキストメニューをボタン以外で抑制
     document.addEventListener('contextmenu', (e) => {
-      if (!e.target.closest('button')) {
-        e.preventDefault();
-      }
+      if (state.screen === 'shrine') return;
+      if (!e.target.closest('button')) e.preventDefault();
     });
 
     document.addEventListener('pointerdown', (e) => {
+      if (state.screen === 'shrine' || state.isShattering) return;
       if (e.target.closest('button')) return;
 
       clearPressTimers();
@@ -758,14 +971,12 @@
       trail.push({ x: e.clientX, y: e.clientY, life: 1, breakStart: true });
       addRipple(e.clientX, e.clientY, 44, '#c59b38', 1.4);
 
-      // 長押し検知タイマー
       state.longPressTimer = setTimeout(() => {
         if (state.dragging && state.totalDist < 26) {
           state.isCharging = true;
         }
       }, LONG_PRESS_MS);
 
-      // 最大チャージで自動破裂
       state.maxChargeTimer = setTimeout(() => {
         if (state.dragging && state.isCharging && !state.autoReleased) {
           state.autoReleased = true;
@@ -776,6 +987,7 @@
     });
 
     document.addEventListener('pointermove', (e) => {
+      if (state.screen === 'shrine' || state.isShattering) return;
       if (!state.dragging || e.pointerId !== state.pointerId) return;
       const dx = e.clientX - state.lastX;
       const dy = e.clientY - state.lastY;
@@ -786,7 +998,6 @@
       state.lastX = e.clientX;
       state.lastY = e.clientY;
 
-      // 大きく動かした場合は長押しチャージからスワイプへ切替
       if (state.totalDist >= 28 && !state.isCharging) {
         clearPressTimers();
       }
@@ -809,26 +1020,22 @@
       state.isCharging = false;
       state.autoReleased = false;
 
-      if (wasAutoReleased) {
-        return;
-      }
+      if (state.screen === 'shrine' || state.isShattering || wasAutoReleased) return;
 
       if (wasCharging) {
         const chargeRatio = Math.min(1, Math.max(0.15, (heldMs - LONG_PRESS_MS) / (MAX_CHARGE_MS - LONG_PRESS_MS)));
         triggerChargedGrandBurst(e.clientX, e.clientY, chargeRatio);
       } else if (dist >= 80) {
-        // 大きめのスワイプ終了時に終点バースト
         if (Math.random() > 0.45) {
           triggerFireworkBurst(e.clientX, e.clientY, viewW < 600 ? 28 : 40, 1);
         } else {
           triggerFanShower(e.clientX, e.clientY, viewW < 600 ? 22 : 30);
         }
       } else if (dist < 22) {
-        // 短タップで4種のいずれかをランダム発動
         triggerRandomTapFx(e.clientX, e.clientY);
+        registerEasterTap(e.clientX, e.clientY);
       }
 
-      // 2027年(JST)到達後のみ、待機画面での上方向スワイプで開封可能
       if (state.screen === 'gate' && isNewYear() && deltaY <= -90) {
         showScreen('card');
       }
@@ -839,7 +1046,7 @@
   }
 
   /* ========================================================================
-     7. 初期化
+     8. 初期化
      ======================================================================== */
   function init() {
     resizeCanvas();
@@ -853,12 +1060,9 @@
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) {
-        scheduleRandomFx();
-      }
+      if (!document.hidden) scheduleRandomFx();
     });
 
-    // 画面遷移のみ最小限のボタンに割り当て
     els.btnView.addEventListener('click', () => {
       showScreen(isNewYear() ? 'card' : 'gate');
     });

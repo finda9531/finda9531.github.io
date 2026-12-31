@@ -1,6 +1,5 @@
 /* ==========================================================================
-   謹賀新年 2027 シンプルデジタル年賀状
-   配色: 白・生成り和紙 / 墨色 / 朱赤 / 淡い金
+   謹賀新年 2027 シンプルデジタル年賀状 ＋ 夜の境内イースターエッグ
    ========================================================================== */
 
 :root {
@@ -13,6 +12,15 @@
   --line: rgba(31, 28, 26, 0.12);
   --font-serif: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
   --font-brush: "Yuji Syuku", "Shippori Mincho", "Yu Mincho", serif;
+  /* 夜の境内カラー */
+  --night-deep: #070b17;
+  --night-mid: #111932;
+  --torii-red: #d9382e;
+  --torii-dark: #a8231c;
+  --ember-orange: #ff9f43;
+  --ember-gold: #ffd166;
+  --ember-red: #ff6b35;
+  --star-white: #eef2ff;
 }
 
 *,
@@ -32,7 +40,7 @@ body {
   color: var(--ink);
   font-family: var(--font-serif);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -42,8 +50,22 @@ body {
   display: none !important;
 }
 
+/* ひび割れ前兆の微振動 */
+@keyframes shatterShake {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 3px); }
+  40% { transform: translate(4px, -2px); }
+  60% { transform: translate(-3px, -3px); }
+  80% { transform: translate(3px, 2px); }
+  100% { transform: translate(0, 0); }
+}
+
+body.is-shaking .screen:not(.hidden):not(.shrine-screen) {
+  animation: shatterShake 0.24s ease-out;
+}
+
 /* ==========================================================================
-   全面演出キャンバス（タップ・長押し・スワイプ・ランダム演出）
+   全面演出キャンバス（通常演出・ひび割れ・破砕片）
    ========================================================================== */
 .fx-canvas {
   position: fixed;
@@ -52,6 +74,10 @@ body {
   height: 100%;
   pointer-events: none;
   z-index: 20;
+}
+
+.fx-canvas.is-shattering {
+  z-index: 60;
 }
 
 /* 開封時の淡い初日の出光輪 */
@@ -71,7 +97,7 @@ body.is-opened::before {
 }
 
 /* ==========================================================================
-   共通画面コンテナ
+   通常画面コンテナ
    ========================================================================== */
 .screen {
   position: relative;
@@ -92,7 +118,6 @@ body.is-opened::before {
   pointer-events: none;
 }
 
-/* タップ・長押し・スワイプを快適に受け付ける */
 .interactive-screen,
 .card-screen {
   touch-action: none;
@@ -194,7 +219,6 @@ body.is-opened::before {
   opacity: 0.78;
 }
 
-/* 控えめなテキストリンク風ボタン */
 .btn-ghost {
   appearance: none;
   border: none;
@@ -309,7 +333,6 @@ body.is-opened .hanko {
   }
 }
 
-/* 元画像フレーム（一切加工・トリミングしない） */
 .art-frame {
   margin: 0;
   padding: 10px;
@@ -355,6 +378,410 @@ body.is-opened .hanko {
   letter-spacing: 0.18em;
   color: var(--gold);
   font-weight: 600;
+}
+
+/* ==========================================================================
+   4. 隠しイースターエッグ：夜の境内スクロール体験（モダンフラットSVG調）
+   ========================================================================== */
+body.is-shrine {
+  background-color: var(--night-deep);
+  color: var(--star-white);
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+body.is-shrine::before {
+  opacity: 0;
+}
+
+.shrine-screen {
+  position: relative;
+  z-index: 30;
+  width: 100%;
+  height: 620vh;
+  background: linear-gradient(180deg, var(--night-deep) 0%, var(--night-mid) 55%, #080d1b 100%);
+  touch-action: pan-y;
+}
+
+.shrine-sticky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: linear-gradient(180deg, #060a15 0%, #0d152a 48%, #151e37 70%, #0a0f1f 100%);
+}
+
+/* 夜空・星・三日月・遠景 */
+.shrine-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.shrine-stars {
+  position: absolute;
+  inset: 0;
+}
+
+.shrine-star {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--star-white);
+  animation: starTwinkle var(--dur, 4s) ease-in-out infinite alternate;
+}
+
+@keyframes starTwinkle {
+  0% { opacity: 0.25; }
+  100% { opacity: 0.95; }
+}
+
+.shrine-moon {
+  position: absolute;
+  top: 10vh;
+  right: min(14vw, 180px);
+  width: clamp(68px, 11vw, 116px);
+  height: auto;
+  filter: drop-shadow(0 0 24px rgba(238, 242, 255, 0.28));
+  will-change: transform;
+}
+
+.shrine-hills {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 34vh;
+  width: 100%;
+  height: 24vh;
+  display: block;
+}
+
+/* 幾何学的参道パース */
+.shrine-ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44vh;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, #0b1122 0%, #10172b 100%);
+}
+
+.approach-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.stone-steps {
+  position: absolute;
+  inset: 0;
+}
+
+.stone-step {
+  position: absolute;
+  left: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(238, 242, 255, 0.28), transparent);
+  transform: translateX(-50%);
+  will-change: top, width, opacity;
+}
+
+/* 焚火アンビエントグロー */
+.bonfire-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 68% 72%, rgba(255, 130, 52, 0.34) 0%, rgba(255, 159, 67, 0.14) 26%, transparent 62%);
+  will-change: opacity;
+}
+
+/* 奥行きワールド（鳥居・灯籠・焚火・拝殿） */
+.shrine-world {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.torii-field,
+.toro-field {
+  position: absolute;
+  inset: 0;
+}
+
+.torii-node {
+  position: absolute;
+  left: 50%;
+  bottom: 36vh;
+  width: min(560px, 92vw);
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+
+.torii-node svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.4));
+}
+
+.toro-node {
+  position: absolute;
+  left: 50%;
+  bottom: 36vh;
+  width: clamp(44px, 7.5vw, 72px);
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+
+.toro-node svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* 焚火（フラットSVG＋多層炎アニメーション） */
+.bonfire-area {
+  position: absolute;
+  left: 50%;
+  bottom: 14vh;
+  width: clamp(148px, 24vw, 220px);
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+  opacity: 0;
+}
+
+.bonfire-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 0 28px rgba(255, 128, 48, 0.45));
+}
+
+@keyframes flameFlickerOuter {
+  0% { transform: scale(1, 0.96) skewX(-2deg); }
+  50% { transform: scale(1.04, 1.06) skewX(2.5deg); }
+  100% { transform: scale(0.98, 1.01) skewX(-1deg); }
+}
+
+@keyframes flameFlickerInner {
+  0% { transform: scale(0.96, 1.05) skewX(2deg); }
+  50% { transform: scale(1.06, 0.95) skewX(-2.5deg); }
+  100% { transform: scale(1, 1.02) skewX(1deg); }
+}
+
+.flame-outer {
+  transform-origin: 110px 168px;
+  animation: flameFlickerOuter 0.9s ease-in-out infinite alternate;
+}
+
+.flame-mid {
+  transform-origin: 110px 164px;
+  animation: flameFlickerInner 0.65s ease-in-out infinite alternate;
+}
+
+.flame-core {
+  transform-origin: 110px 160px;
+  animation: flameFlickerOuter 0.48s ease-in-out infinite alternate;
+}
+
+/* 拝殿 */
+.haiden-layer {
+  position: absolute;
+  left: 50%;
+  bottom: 24vh;
+  width: min(640px, 94vw);
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+  opacity: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.haiden-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 18px 42px rgba(0, 0, 0, 0.55));
+}
+
+/* 紙垂・提灯・鈴緒のゆらぎ */
+.lantern-swing {
+  transform-origin: center 202px;
+  animation: lanternSway 3.6s ease-in-out infinite alternate;
+}
+
+.lantern-left {
+  transform-origin: 176px 202px;
+}
+
+.lantern-right {
+  transform-origin: 464px 202px;
+  animation-delay: -1.6s;
+}
+
+@keyframes lanternSway {
+  0% { transform: rotate(-2.5deg); }
+  100% { transform: rotate(2.5deg); }
+}
+
+@keyframes haidenBellRing {
+  0% { transform: rotate(0deg); }
+  20% { transform: rotate(-7deg); }
+  45% { transform: rotate(6deg); }
+  70% { transform: rotate(-3.5deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.haiden-layer.is-ringing .suzu-group,
+.haiden-layer.is-ringing .shide-group,
+.haiden-layer.is-ringing .lantern-swing {
+  transform-origin: 320px 224px;
+  animation: haidenBellRing 0.9s ease-out;
+}
+
+.haiden-layer.is-ringing .lantern-left {
+  transform-origin: 176px 202px;
+  animation: haidenBellRing 1.1s ease-out;
+}
+
+.haiden-layer.is-ringing .lantern-right {
+  transform-origin: 464px 202px;
+  animation: haidenBellRing 1.1s ease-out;
+}
+
+.haiden-caption {
+  margin-top: 8px;
+  text-align: center;
+  padding: 6px 18px;
+  border-top: 1px solid rgba(255, 209, 102, 0.3);
+  border-bottom: 1px solid rgba(255, 209, 102, 0.3);
+}
+
+.shrine-clock-label {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.28em;
+  color: var(--ember-gold);
+}
+
+.shrine-clock-value {
+  margin: 2px 0 0;
+  font-size: clamp(1.1rem, 3.8vw, 1.48rem);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+  color: var(--star-white);
+}
+
+/* 粉雪・火の粉・拝殿タップ光キャンバス */
+.shrine-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* エディトリアル縦書き情景タイトル */
+.shrine-chapter {
+  position: absolute;
+  top: max(30px, env(safe-area-inset-top) + 14px);
+  left: max(22px, env(safe-area-inset-left) + 12px);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.shrine-chapter-text {
+  margin: 0;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-family: var(--font-brush);
+  font-size: clamp(1.5rem, 4.2vw, 2.2rem);
+  letter-spacing: 0.3em;
+  color: rgba(238, 242, 255, 0.88);
+  text-shadow: 0 0 18px rgba(255, 180, 90, 0.25);
+  transition: opacity 0.4s ease;
+}
+
+/* 画面右端の極細進捗ライン */
+.shrine-progress {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right) + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.shrine-progress-track {
+  position: relative;
+  width: 1px;
+  height: min(210px, 34vh);
+  background: rgba(238, 242, 255, 0.22);
+}
+
+.shrine-progress-dot {
+  position: absolute;
+  left: 50%;
+  top: 0%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--torii-red);
+  box-shadow: 0 0 10px rgba(217, 56, 46, 0.85);
+  transform: translate(-50%, -50%);
+}
+
+/* 控えめな復帰リンク */
+.btn-shrine-exit {
+  position: absolute;
+  top: max(22px, env(safe-area-inset-top) + 10px);
+  right: max(20px, env(safe-area-inset-right) + 10px);
+  z-index: 10;
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 6px 10px;
+  font-family: var(--font-serif);
+  font-size: 0.82rem;
+  letter-spacing: 0.14em;
+  color: rgba(238, 242, 255, 0.72);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: rgba(238, 242, 255, 0.28);
+  cursor: pointer;
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+
+.btn-shrine-exit:hover {
+  color: var(--ember-gold);
+  text-decoration-color: var(--ember-gold);
+}
+
+/* モバイル調整 */
+@media (max-width: 640px) {
+  .torii-node {
+    bottom: 35vh;
+    width: 96vw;
+  }
+
+  .bonfire-area {
+    bottom: 13vh;
+    width: 158px;
+  }
+
+  .haiden-layer {
+    bottom: 22vh;
+    width: 96vw;
+  }
 }
 
 /* 動きを減らす設定への配慮 */
