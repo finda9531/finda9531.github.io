@@ -22,7 +22,6 @@
     body: document.body,
     canvas: document.getElementById('fx-canvas'),
     introScreen: document.getElementById('intro-screen'),
-    introMessage: document.getElementById('intro-message'),
     btnView: document.getElementById('btn-view'),
     gateScreen: document.getElementById('gate-screen'),
     gateTitle: document.getElementById('gate-title'),
@@ -77,7 +76,6 @@
     const diff = TARGET_JST_MS - Date.now();
 
     if (!unlocked) {
-      els.introMessage.textContent = '年が明けるまで待ってください';
       els.gateTitle.textContent = 'まだ年は明けていません';
       els.countdown.textContent = formatCountdown(diff);
       els.countdownNote.textContent = '2027年1月1日 0:00 (JST) まで';
@@ -87,7 +85,6 @@
     }
 
     // 2027年(JST)に到達して自動解禁
-    els.introMessage.textContent = 'あけましておめでとうございます';
     els.gateTitle.textContent = 'あけましておめでとうございます';
     els.countdown.textContent = '2027.01.01';
     els.countdownNote.textContent = '令和九年 元旦';

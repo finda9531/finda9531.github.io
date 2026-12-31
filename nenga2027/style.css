@@ -127,14 +127,6 @@ body.is-opened::before {
   text-indent: 0.2em;
 }
 
-.intro-message {
-  margin: 0;
-  font-size: clamp(1rem, 4vw, 1.18rem);
-  letter-spacing: 0.1em;
-  line-height: 1.7;
-  color: var(--ink-sub);
-}
-
 .gate-title {
   margin: 0;
   font-size: clamp(1.5rem, 5.6vw, 2.2rem);
